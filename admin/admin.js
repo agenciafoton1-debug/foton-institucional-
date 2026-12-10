@@ -565,11 +565,22 @@ async function viewUsers(){
 // ---------- minha conta ----------
 function viewAccount(){
   main().innerHTML = `<div class="topbar"><h1>Minha conta</h1></div>
-  <div class="card" style="max-width:460px"><p><b>${esc(ME.name)}</b><br><span class="muted">${esc(ME.email)}</span></p>
+  ${/\.provisorio$/.test(ME.email) ? '<div class="card" style="max-width:460px;margin-bottom:16px;border-color:#5a4520">Este é um login provisório. Troque o e-mail e a senha abaixo pelos seus.</div>' : ''}
+  <div class="card" style="max-width:460px;margin-bottom:16px"><form id="af"><h2>Nome e e-mail de login</h2>
+    <div class="field"><label for="af-n">Nome</label><input type="text" id="af-n" required value="${esc(ME.name)}"></div>
+    <div class="field"><label for="af-e">E-mail de login</label><input type="email" id="af-e" required value="${esc(ME.email)}"></div>
+    <div class="field"><label for="af-c">Senha atual (para confirmar)</label><input type="password" id="af-c" autocomplete="current-password" required></div>
+    <p class="err" id="af-err"></p><button class="btn">Salvar</button></form></div>
+  <div class="card" style="max-width:460px">
   <form id="pf"><h2>Trocar senha</h2>
     <div class="field"><label for="pf-c">Senha atual</label><input type="password" id="pf-c" autocomplete="current-password" required></div>
     <div class="field"><label for="pf-n">Nova senha</label><input type="password" id="pf-n" autocomplete="new-password" minlength="10" required><div class="hint"><span>Mínimo 10 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.</span></div></div>
     <p class="err" id="pf-err"></p><button class="btn">Salvar nova senha</button></form></div>`;
+  $('#af').onsubmit = async e => {
+    e.preventDefault();
+    try { ME = (await api('/admin/me/profile', {method: 'POST', body: {name: $('#af-n').value, email: $('#af-e').value, current: $('#af-c').value}})).user; toast('Dados salvos. Use o novo e-mail no próximo login.'); shell('#/conta'); viewAccount(); }
+    catch (err) { $('#af-err').textContent = err.message; }
+  };
   $('#pf').onsubmit = async e => {
     e.preventDefault();
     try { await api('/admin/me/password', {method: 'POST', body: {current: $('#pf-c').value, next: $('#pf-n').value}}); toast('Senha trocada. As outras sessões foram encerradas.'); e.target.reset(); $('#pf-err').textContent = ''; }

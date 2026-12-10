@@ -2,6 +2,7 @@
 import express from 'express';
 import multer from 'multer';
 import sharp from 'sharp';
+import bcrypt from 'bcryptjs';
 import {q, one, pool} from './db.mjs';
 import {requireUser, requireAdmin, publicUser, hashPassword, killSessions, changePassword} from './auth.mjs';
 import {cleanHtml, invalidate, mediaUrl, previewHtml, site, toPost} from './content.mjs';
@@ -17,6 +18,16 @@ const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch
 // ---------- conta ----------
 api.get('/me', (req, res) => res.json({user: publicUser(req.user)}));
 api.post('/me/password', wrap(changePassword));
+// trocar o próprio nome e e-mail de login (pede a senha atual)
+api.post('/me/profile', wrap(async (req, res) => {
+  const name = clip(req.body.name, 80), email = clip(req.body.email, 200).toLowerCase();
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({error: 'Preencha nome e um e-mail válido.'});
+  if (!(await bcrypt.compare(String(req.body.current || ''), req.user.password_hash))) return res.status(400).json({error: 'Senha atual incorreta.'});
+  if (await one('select 1 from users where email = $1 and id <> $2', [email, req.user.id])) return res.status(409).json({error: 'Esse e-mail já é de outro usuário.'});
+  const u = await one('update users set name = $1, email = $2 where id = $3 returning *', [name, email, req.user.id]);
+  await log(req, 'user.profile', email);
+  res.json({user: publicUser(u)});
+}));
 
 // ---------- resumo ----------
 api.get('/stats', wrap(async (req, res) => {
