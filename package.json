@@ -2,7 +2,7 @@
   "name": "foton-site",
   "version": "1.0.0",
   "private": true,
-  "description": "Site e blog da Fóton Publicidade: páginas estáticas + servidor com banco, painel e API.",
+  "description": "Site da Fóton Publicidade: páginas estáticas + servidor com banco e painel.",
   "engines": {
     "node": ">=20"
   },

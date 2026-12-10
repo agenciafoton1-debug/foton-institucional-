@@ -48,7 +48,6 @@ const packCard = k => `<div class="pack${k.star ? ' star' : ''}">
   <a class="btn${k.star ? '' : ' btn-ghost'}" href="contato/?assunto=pack-${k.id}">Quero o ${esc(k.t)}</a></div>`;
 
 const FR = window.FR;
-const POSTS = FR.prep(window.POSTS);
 const TEAM = [
   {r:'Atendimento e estratégia', d:'Seu ponto de contato do briefing ao relatório.'},
   {r:'Criação e design', d:'Conceitos, artes e identidade visual.'},
@@ -77,8 +76,6 @@ const svcCard = (s, full) => `<${full ? 'div' : 'a href="servicos/"'} class="car
   ${full ? `<ul>${s.l.map(x => `<li>${esc(x)}</li>`).join('')}</ul><a class="link-arrow more" href="contato/?assunto=${s.id}">Pedir orçamento</a>` : ''}
   </div></${full ? 'div' : 'a'}>`;
 
-const postCard = (p, big) => FR.postCard(p, big);
-
 const SYS = ['google', 'trafego', 'landing', 'hospedagem'];
 const sysCard = s => `<a class="node tilt" href="servicos/">
   <span class="k mono">${esc(s.k)}</span>
@@ -90,59 +87,19 @@ const sysCard = s => `<a class="node tilt" href="servicos/">
 set('#home-services', SYS.map(id => sysCard(SERVICES.find(s => s.id === id))).join(''));
 for (const el of document.querySelectorAll('.packs')) el.innerHTML = PACKS.map(packCard).join('');
 set('#all-services', SERVICES.map(s => svcCard(s, true)).join(''));
-set('#home-posts', POSTS.slice(0, 3).map((p, i) => postCard(p, i === 0)).join(''));
 set('#team', TEAM.map((t, i) => `<div class="person"><div class="ph">${cover(40 + i)}</div><b>${esc(t.r)}</b><span>${esc(t.d)}</span></div>`).join(''));
 set('#faq', FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''));
 const assunto = set('#f-assunto', ['Quero um orçamento', ...PACKS.map(k => 'Plano ' + k.t), ...SERVICES.map(s => s.t), 'Outro assunto'].map(t => `<option>${esc(t)}</option>`).join(''));
 set('#yr', String(new Date().getFullYear()));
 
-// contato: assunto vindo do link (?assunto=landing | pack-crescimento | nome da categoria)
+// contato: assunto vindo do link (?assunto=landing | pack-crescimento | nome do serviço)
 if (assunto) {
   const q = new URLSearchParams(location.search).get('assunto');
   if (q) {
     const s = SERVICES.find(x => x.id === q), k = PACKS.find(x => 'pack-' + x.id === q);
-    const cats = {'Landing pages':'Landing pages','Google Meu Negócio':'Google Meu Negócio','Tráfego pago':'Tráfego pago','Hospedagem':'Hospedagem e domínio'};
-    assunto.value = s ? s.t : k ? 'Plano ' + k.t : cats[q] || 'Quero um orçamento';
+    assunto.value = s ? s.t : k ? 'Plano ' + k.t : 'Quero um orçamento';
   }
 }
-
-// blog: busca e categorias funcionam juntas, e o estado fica no endereço (?cat=...&q=...)
-const list = $('#post-list');
-if (list) {
-  const params = new URLSearchParams(location.search);
-  const cats = ['Todos', ...new Set(POSTS.map(p => p.c))];
-  let cat = cats.includes(params.get('cat')) ? params.get('cat') : 'Todos';
-  const q = $('#q'); if (params.get('q')) q.value = params.get('q');
-  set('#chips', cats.map(c => `<button class="chip" type="button" aria-pressed="${c === cat}">${esc(c)}</button>`).join(''));
-  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const render = () => {
-    const term = norm(q.value.trim());
-    const found = POSTS.filter(p => (cat === 'Todos' || p.c === cat) && norm(p.t + ' ' + p.e + ' ' + p.c + ' ' + FR.strip(p.html || JSON.stringify(p.b || []))).includes(term));
-    list.innerHTML = found.map((p, k) => postCard(p, cat === 'Todos' && !term && k === 0)).join('');
-    const empty = $('#empty');
-    empty.hidden = found.length > 0;
-    empty.innerHTML = `Nenhum artigo encontrado${term ? ` para "<b>${esc(q.value.trim())}</b>"` : ''}${cat !== 'Todos' ? ` em ${esc(cat)}` : ''}. <button type="button" class="link-btn" id="clear">Limpar filtros</button>`;
-    $('#count').textContent = found.length === POSTS.length ? `${POSTS.length} artigos` : `${found.length} de ${POSTS.length} artigos`;
-    const u = new URLSearchParams(); if (cat !== 'Todos') u.set('cat', cat); if (term) u.set('q', q.value.trim());
-    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
-  };
-  $('#chips').addEventListener('click', e => {
-    const b = e.target.closest('.chip'); if (!b) return;
-    cat = b.textContent;
-    for (const x of $('#chips').children) x.setAttribute('aria-pressed', x === b);
-    render();
-  });
-  q.addEventListener('input', render);
-  $('#empty').addEventListener('click', e => { if (!e.target.closest('#clear')) return; q.value = ''; cat = 'Todos'; for (const x of $('#chips').children) x.setAttribute('aria-pressed', x.textContent === 'Todos'); render(); q.focus(); });
-  render();
-}
-
-// artigo: copiar link
-document.addEventListener('click', e => {
-  const b = e.target.closest('.copy'); if (!b) return;
-  const done = () => { b.textContent = 'Link copiado'; setTimeout(() => b.textContent = 'Copiar link', 2000); };
-  navigator.clipboard ? navigator.clipboard.writeText(b.dataset.url).then(done, done) : done();
-});
 
 /* ================= Cabeçalho e menu ================= */
 const burger = $('#burger'), nav = $('#nav'), top = $('#top');
@@ -159,17 +116,16 @@ addEventListener('scroll', onScroll, {passive: true}); onScroll();
 /* ================= Navegação entre páginas ================= */
 // cada página tem seu próprio endereço; marca o item ativo do menu
 document.querySelectorAll('[data-nav]').forEach(a => {
-  const on = a.dataset.nav === page || (page === 'artigo' && a.dataset.nav === 'blog');
+  const on = a.dataset.nav === page;
   a.classList.toggle('on', on);
   if (on) a.setAttribute('aria-current', 'page');
 });
 // endereços antigos com # (versão anterior do site) levam para a página nova
 (() => {
   const h = location.hash.slice(1);
-  const views = ['sobre', 'servicos', 'planos', 'blog', 'contato'];
+  const views = ['sobre', 'servicos', 'planos', 'contato'];
   const base = document.querySelector('base') ? document.baseURI : location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
   if (views.includes(h)) location.replace(base + h + '/');
-  else if (h.startsWith('artigo-') && POSTS.some(p => p.s === h.slice(7))) location.replace(base + 'blog/' + h.slice(7) + '/');
 })();
 
 /* ================= Formulário ================= */

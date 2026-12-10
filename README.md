@@ -1,6 +1,6 @@
 # Fóton Publicidade: site institucional
 
-Site estático (HTML, CSS e JavaScript puro). Cada página e cada artigo tem endereço próprio (`/sobre/`, `/planos/`, `/blog/<slug>/` etc.). As animações usam Canvas 2D, GSAP e ScrollTrigger, todos dentro do projeto (`js/vendor/`). Pode ser publicado de dois jeitos: **estático** (só os HTML, como hoje no Netlify) ou **com servidor** (Node + Postgres), que adiciona o painel em `/admin`, os artigos no banco e os contatos salvos. Veja a seção "Servidor, banco e painel".
+Site estático (HTML, CSS e JavaScript puro). Cada página tem endereço próprio (`/sobre/`, `/servicos/`, `/planos/`, `/contato/`). As animações usam Canvas 2D, GSAP e ScrollTrigger, todos dentro do projeto (`js/vendor/`). Pode ser publicado de dois jeitos: **estático** (só os HTML, como hoje no Netlify) ou **com servidor** (Node + Postgres), que adiciona o painel em `/admin` e os contatos salvos. Veja a seção "Servidor, banco e painel".
 
 ## Como as páginas são geradas
 
@@ -10,11 +10,13 @@ Os HTML de cada página são gerados por um script Node sem dependências:
 node tools/build.mjs
 ```
 
-Ele lê `src/site.html` (o modelo), `js/config.js` e `js/posts.js`, e escreve `index.html`, `sobre/`, `servicos/`, `planos/`, `blog/`, `contato/`, uma pasta por artigo em `blog/<slug>/`, `404.html`, `sitemap.xml` e `robots.txt`, cada página com título, descrição, canonical, Open Graph e JSON-LD próprios.
+Ele lê `src/site.html` (o modelo) e `js/config.js`, e escreve `index.html`, `sobre/`, `servicos/`, `planos/`, `contato/`, `404.html`, `sitemap.xml` e `robots.txt`, cada página com título, descrição, canonical, Open Graph e JSON-LD próprios.
 
-**Edite sempre `src/site.html`, `js/posts.js` e `js/config.js`, nunca os HTML gerados.** Depois de qualquer mudança, rode o comando acima e publique a pasta inteira. Para criar um artigo, adicione um objeto em `js/posts.js` (o campo `s` vira o endereço) e rode o build.
+**Edite sempre `src/site.html` e `js/config.js`, nunca os HTML gerados.** Depois de qualquer mudança, rode o comando acima e publique a pasta inteira.
 
-Links antigos com `#` (por exemplo `/#planos` ou `/#post/slug`) são redirecionados para o endereço novo.
+O site não tem blog (o blog da agência é um projeto separado). Endereços antigos `/blog/...`, `/rss.xml` e `/feed` redirecionam para o início.
+
+Links antigos com `#` (por exemplo `/#planos`) são redirecionados para o endereço novo.
 
 ## Antes de publicar
 
@@ -49,10 +51,8 @@ Depois abra http://localhost:8080.
 | Contatos, redes, nome, endereço do site | `js/config.js` |
 | Textos e estrutura das páginas | `src/site.html` (depois rode o build) |
 | Gerador das páginas, títulos e descrições | `tools/build.mjs` |
-| Visual do artigo, cards e listagem | `js/render.js` |
 | Cores e fontes | topo de `css/style.css` (variáveis `--brand`, `--night` etc.) |
 | Serviços, planos, preços, FAQ | arrays no topo de `js/app.js` |
-| Artigos do blog | `js/posts.js` |
 | Laboratório quântico (topo) | `js/hero.js` |
 | Jornada do fóton (scroll) | `js/story.js` |
 | Animações de interface (GSAP) | `js/motion.js` |
@@ -64,22 +64,20 @@ Depois abra http://localhost:8080.
 
 ## Servidor, banco e painel (dez/2026)
 
-Com o servidor, os artigos ficam no banco Postgres e são editados pelo painel em `/admin`. As páginas continuam saindo do mesmo modelo (`src/site.html` + `js/render.js`), então o visual e as animações são os mesmos.
+Com o servidor, as páginas saem do mesmo modelo (`src/site.html`), então o visual e as animações são os mesmos. O painel em `/admin` guarda os contatos do formulário. A parte de artigos do painel ainda existe, mas nada do que for escrito lá aparece no site.
 
 **O que o servidor faz**
 
 | Recurso | Onde |
 |---|---|
-| Site e blog gerados com os artigos do banco (refaz sozinho ao publicar e na hora de um agendado) | `server/content.mjs`, `tools/pages.mjs` |
+| Site gerado em memória a partir do modelo | `server/content.mjs`, `tools/pages.mjs` |
 | Painel: artigos (rascunho, publicar, agendar, prévia celular/computador, histórico de 30 versões, SEO), imagens, contatos, usuários | `admin/`, `server/admin-api.mjs` |
 | Login com senha (bcrypt), sessão em cookie HttpOnly, limite de tentativas, níveis admin e editor | `server/auth.mjs` |
 | Formulário de contato salvo no banco, anti-robô, aviso por e-mail opcional, exportação CSV | `server/leads.mjs` |
-| `sitemap.xml`, `rss.xml`, `robots.txt` e `js/posts.js` gerados do banco | `server/content.mjs` |
-| API pública de leitura: `GET /api/posts`, `GET /api/posts/<slug>` | `server/index.mjs` |
+| `sitemap.xml` e `robots.txt` | `server/content.mjs` |
 | Imagens enviadas viram WebP (até 1920 px) e ficam no banco, servidas em `/media/<id>/<nome>` | `server/admin-api.mjs` |
-| Trocar o endereço de um artigo publicado deixa o antigo redirecionando (301) | `slug_redirects` |
 
-Na primeira subida, as tabelas são criadas (`server/schema.sql`) e os 10 artigos de `js/posts.js` são importados com os mesmos endereços. Depois disso, **os artigos passam a ser editados só pelo painel**; `js/posts.js` fica como cópia para a versão estática.
+Na primeira subida, as tabelas são criadas (`server/schema.sql`).
 
 **Variáveis de ambiente**
 
@@ -102,4 +100,4 @@ Abra http://localhost:3000 (site) e http://localhost:3000/admin (painel).
 
 **Publicar no Render:** o `render.yaml` cria o Web Service (Node) e o Postgres. Em New > Blueprint, escolha o repositório e preencha `SITE_URL`, `ADMIN_EMAIL` e `ADMIN_PASSWORD`. Custo aproximado: US$ 7 (servidor) + US$ 6 (banco) por mês. Os planos grátis servem só para teste (o servidor dorme e o banco grátis expira em 30 dias).
 
-**Versão estática continua funcionando:** `node tools/build.mjs` gera os HTML a partir de `js/posts.js`. Nela não há painel e o formulário abre o WhatsApp com a mensagem pronta (plano B automático).
+**Versão estática continua funcionando:** `node tools/build.mjs` gera os HTML. Nela não há painel e o formulário abre o WhatsApp com a mensagem pronta (plano B automático).

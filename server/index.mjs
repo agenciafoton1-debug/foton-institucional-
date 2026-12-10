@@ -1,10 +1,10 @@
-// Servidor do site da Fóton: entrega o site (com o blog vindo do banco), a API pública,
-// o formulário de contato e o painel em /admin.
+// Servidor do site da Fóton: entrega o site, o formulário de contato e o painel em /admin.
+// O site não tem blog: /blog e /blog/... redirecionam para o início.
 // Uso: DATABASE_URL=postgres://... ADMIN_EMAIL=... ADMIN_PASSWORD=... node server/index.mjs
 import path from 'node:path';
 import express from 'express';
 import {ROOT} from '../tools/pages.mjs';
-import {q, one, migrate, seedAdmin, seedPosts} from './db.mjs';
+import {q, one, migrate, seedAdmin} from './db.mjs';
 import {site} from './content.mjs';
 import {session, login, logout} from './auth.mjs';
 import {createLead} from './leads.mjs';
@@ -12,7 +12,6 @@ import {api as adminApi} from './admin-api.mjs';
 
 await migrate();
 await seedAdmin();
-await seedPosts();
 
 const app = express();
 app.disable('x-powered-by');
@@ -53,19 +52,6 @@ app.post('/api/auth/login', wrap(login));
 app.post('/api/auth/logout', wrap(logout));
 app.post('/api/leads', wrap(createLead));
 
-// API pública de leitura (para integrações e apps): só artigos publicados
-app.get('/api/posts', wrap(async (req, res) => {
-  const s = await site();
-  const cat = req.query.categoria;
-  const list = s.POSTS.filter(p => !cat || p.c === cat).map(p => ({slug: p.s, titulo: p.t, categoria: p.c, resumo: p.e, data: p.iso, atualizado: p.upd || p.iso, leitura_min: p.m, capa: p.img ? s.CFG.site + p.img : '', url: `${s.CFG.site}/blog/${p.s}/`}));
-  res.set('Cache-Control', 'public, max-age=60').json({artigos: list});
-}));
-app.get('/api/posts/:slug', wrap(async (req, res) => {
-  const s = await site();
-  const p = s.POSTS.find(x => x.s === req.params.slug);
-  if (!p) return res.status(404).json({error: 'Artigo não encontrado.'});
-  res.set('Cache-Control', 'public, max-age=60').json({slug: p.s, titulo: p.t, categoria: p.c, resumo: p.e, data: p.iso, atualizado: p.upd || p.iso, leitura_min: p.m, capa: p.img ? s.CFG.site + p.img : '', html: p.html, url: `${s.CFG.site}/blog/${p.s}/`});
-}));
 app.use('/api/admin', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, adminApi);
 app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada.'}));
 
@@ -91,29 +77,23 @@ app.use('/admin', (req, res, next) => {
 
 // ---------- arquivos do site ----------
 const statics = [['css', 'public, max-age=3600'], ['img', 'public, max-age=604800'], ['js/vendor', 'public, max-age=31536000, immutable']];
-// js/posts.js vem do banco
-app.get('/js/posts.js', wrap(async (req, res) => {
-  const s = await site();
-  res.set('Cache-Control', 'public, max-age=60').type('application/javascript').send(s.files.get('js/posts.js'));
-}));
 for (const [dir, cache] of statics) app.use('/' + dir, express.static(path.join(ROOT, dir), {setHeaders: r => r.set('Cache-Control', cache), fallthrough: false}));
 app.use('/js', express.static(path.join(ROOT, 'js'), {setHeaders: r => r.set('Cache-Control', 'public, max-age=3600'), fallthrough: false}));
 
 // ---------- páginas ----------
 const TYPES = {'.xml': 'application/xml', '.txt': 'text/plain', '.html': 'text/html'};
-app.get(['/sitemap.xml', '/robots.txt', '/rss.xml'], wrap(async (req, res) => {
+app.get(['/sitemap.xml', '/robots.txt'], wrap(async (req, res) => {
   const s = await site(), f = req.path.slice(1);
   res.set('Cache-Control', 'public, max-age=300').type(TYPES[path.extname(f)] + '; charset=utf-8').send(s.files.get(f));
 }));
-app.get('/feed', (req, res) => res.redirect(301, '/rss.xml'));
+// o blog saiu da landing: endereços antigos do blog e do feed levam ao início (301, bom para o Google)
+app.get(/^\/(blog(\/.*)?|rss\.xml|feed)$/, (req, res) => res.redirect(301, '/'));
 
 app.get(/.*/, wrap(async (req, res) => {
   const s = await site();
   let p = req.path.replace(/\/index\.html$/, '/');
-  // /blog/slug -> /blog/slug/
+  // /sobre -> /sobre/
   if (!p.endsWith('/') && s.files.has(p.slice(1) + '/index.html')) return res.redirect(301, p + '/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
-  const m = p.match(/^\/blog\/([^/]+)\/?$/);
-  if (m && s.redirects.has(m[1])) return res.redirect(301, `/blog/${s.redirects.get(m[1])}/`);
   const file = s.files.get(p.slice(1) + 'index.html');
   if (file) return res.set('Cache-Control', 'public, max-age=0, must-revalidate').type('html').send(file);
   res.status(404).type('html').send(s.files.get('404.html'));

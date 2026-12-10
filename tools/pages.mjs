@@ -1,6 +1,6 @@
-// Monta todas as páginas do site a partir do modelo (src/site.html), da configuração e dos artigos.
-// Usado por tools/build.mjs (gera arquivos estáticos) e pelo servidor (server/index.mjs, gera em memória
-// com os artigos vindos do banco). Mesma saída nos dois casos.
+// Monta todas as páginas do site a partir do modelo (src/site.html) e da configuração.
+// Usado por tools/build.mjs (gera arquivos estáticos) e pelo servidor (server/index.mjs, gera em memória).
+// O site não tem blog: nenhuma página de artigo é publicada. articlePage só existe para a prévia do painel.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -10,11 +10,11 @@ export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname)
 export const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 export const R = createRequire(import.meta.url)(path.join(ROOT, 'js/render.js'));
 
-// lê js/config.js e js/posts.js como o navegador leria
+// lê js/config.js como o navegador leria
 export function loadFiles(){
   const sandbox = {window: {}};
-  vm.runInNewContext(read('js/config.js') + ';' + read('js/posts.js'), sandbox);
-  return {CFG: sandbox.window.FOTON, RAW_POSTS: sandbox.window.POSTS};
+  vm.runInNewContext(read('js/config.js'), sandbox);
+  return {CFG: sandbox.window.FOTON};
 }
 
 export const PAGES = [
@@ -22,24 +22,21 @@ export const PAGES = [
   {view: 'sobre', path: 'sobre/', title: 'Sobre a Fóton · Fóton Publicidade', desc: 'Conheça a Fóton Publicidade: uma agência focada em fazer o telefone e o WhatsApp das empresas tocarem mais, com página, anúncios, Google e hospedagem.'},
   {view: 'servicos', path: 'servicos/', title: 'Serviços · Landing pages, tráfego pago, hospedagem e Google Meu Negócio', desc: 'Quatro serviços que funcionam juntos: landing pages, tráfego pago no Google e no Meta, hospedagem com domínio e Google Meu Negócio.'},
   {view: 'planos', path: 'planos/', title: 'Planos com setup e mensalidade · Fóton Publicidade', desc: 'Planos Presença, Crescimento e Aceleração: setup pago uma vez e mensalidade fixa, com o que está incluído em cada um.'},
-  {view: 'blog', path: 'blog/', title: 'Blog da Fóton · Guias de landing page, anúncios e Google', desc: 'Guias práticos sobre landing pages, tráfego pago, Google Meu Negócio e hospedagem, escritos para quem toca o próprio negócio.'},
   {view: 'contato', path: 'contato/', title: 'Contato · Fóton Publicidade', desc: 'Fale com a Fóton pelo WhatsApp, e-mail ou formulário e conte o que sua empresa precisa.'},
 ];
 const VIEWS = PAGES.map(p => p.view);
 const PATH = Object.fromEntries(PAGES.map(p => [p.view, p.path || './']));
-const xml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const abs = (SITE, u) => /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? '' : '/') + u;
 
 /**
  * Gera o site inteiro.
  * @param {object} o
  * @param {object} o.CFG configuração (js/config.js)
- * @param {Array} o.POSTS artigos já preparados com R.prep, na ordem de exibição (mais novo primeiro)
+ * @param {Array} [o.POSTS] artigos (usados só na prévia do painel, nunca publicados)
  * @param {string} [o.TPL] modelo HTML (padrão: src/site.html)
- * @param {boolean} [o.rss] gera também rss.xml e o link para ele no <head>
  * @returns {Map<string,string>} caminho do arquivo -> conteúdo
  */
-export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}){
+export function buildSite({CFG, POSTS = [], TPL = read('src/site.html')}){
   const SITE = (CFG.site || '').replace(/\/$/, '');
   const esc = R.esc;
   const ORG = {'@context': 'https://schema.org', '@type': 'Organization', name: CFG.nome || 'Fóton Publicidade', url: SITE + '/', logo: SITE + '/img/logo-foton.png'};
@@ -52,7 +49,6 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
     h = h.replace(/<section class="view" data-view="([a-z]+)"( hidden)?>[\s\S]*?\n<\/section>\n?/g, (m, v) => v === view ? m.replace(' hidden>', '>') : '');
     h = h.replace('data-page="{{PAGE}}"', `data-page="${view}"`);
     if (articleHTML) h = h.replace('<!--ARTICLE-->', articleHTML);
-    if (view === 'blog') h = h.replace('<!--POSTS-->', POSTS.map((p, k) => R.postCard(p, k === 0)).join(''));
     // links internos: #sobre -> sobre/ ; âncoras da própria página continuam na página
     h = h.replace(/href="#([a-z-]+)"/g, (m, id) => VIEWS.includes(id) ? `href="${PATH[id]}"` : `href="${here}#${id}"`);
     // metadados
@@ -70,13 +66,13 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
     if (noindex) h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex">');
     const ld = [ORG, ...(jsonld || [])].map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
     h = h.replace('<meta charset="utf-8">', `<meta charset="utf-8">${depth ? `\n<base href="${'../'.repeat(depth)}">` : ''}`);
-    const feed = rss ? `<link rel="alternate" type="application/rss+xml" title="Blog da Fóton" href="${SITE}/rss.xml">\n` : '';
-    h = h.replace('</head>', `${feed}${ld}\n</head>`);
+    h = h.replace('</head>', `${ld}\n</head>`);
     // a animação do topo e a jornada só existem na página inicial
     if (!keepScripts) h = h.replace(/<script src="js\/(hero|story)\.js"><\/script>\n?/g, '');
-    return `<!DOCTYPE html>\n<!-- Gerado por tools/pages.mjs. Edite src/site.html, js/posts.js ou js/config.js (ou os artigos pelo painel). -->\n` + h.replace(/^<!DOCTYPE html>\n?/, '');
+    return `<!DOCTYPE html>\n<!-- Gerado por tools/pages.mjs. Edite src/site.html ou js/config.js. -->\n` + h.replace(/^<!DOCTYPE html>\n?/, '');
   }
 
+  // prévia de artigo do painel (noindex); não vira página pública
   function articlePage(p, opts = {}){
     const here = R.postUrl(p);
     const img = p.img ? abs(SITE, p.img) : SITE + '/img/og-foton.jpg';
@@ -92,27 +88,18 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
 
   const out = [];
   for (const p of PAGES) {
-    const extra = p.view === 'blog' ? [{'@context': 'https://schema.org', '@type': 'Blog', name: 'Blog da Fóton', url: SITE + '/blog/', blogPost: POSTS.map(x => ({'@type': 'BlogPosting', headline: x.t, url: SITE + '/' + R.postUrl(x), datePublished: x.iso}))}] : [];
-    files.set((p.path || '') + 'index.html', page({...p, jsonld: extra, keepScripts: p.view === 'inicio'}));
-    out.push({loc: SITE + '/' + p.path, pri: p.view === 'inicio' ? '1.0' : '0.8', mod: p.view === 'blog' && POSTS[0] ? POSTS[0].upd || POSTS[0].iso : ''});
-  }
-  for (const p of POSTS) {
-    files.set(R.postUrl(p) + 'index.html', articlePage(p));
-    out.push({loc: SITE + '/' + R.postUrl(p), pri: '0.7', mod: p.upd || p.iso});
+    files.set((p.path || '') + 'index.html', page({...p, keepScripts: p.view === 'inicio'}));
+    out.push({loc: SITE + '/' + p.path, pri: p.view === 'inicio' ? '1.0' : '0.8'});
   }
 
   // página 404
   let nf = page({view: 'inicio', path: '', title: 'Página não encontrada · Fóton Publicidade', desc: 'Esta página não existe ou mudou de endereço.'});
-  nf = nf.replace(/<section class="view" data-view="inicio">[\s\S]*?\n<\/section>/, `<section class="view" data-view="404"><div class="band page-head nf"><p class="mono kick">Erro 404</p><h1>Este fóton se perdeu.</h1><p class="lead">A página que você procurou não existe ou mudou de endereço.</p><div class="ctas"><a class="btn" href="/">Ir para o início</a><a class="btn btn-ghost" href="/blog/">Ver o blog</a></div></div></section>`)
+  nf = nf.replace(/<section class="view" data-view="inicio">[\s\S]*?\n<\/section>/, `<section class="view" data-view="404"><div class="band page-head nf"><p class="mono kick">Erro 404</p><h1>Este fóton se perdeu.</h1><p class="lead">A página que você procurou não existe ou mudou de endereço.</p><div class="ctas"><a class="btn" href="/">Ir para o início</a><a class="btn btn-ghost" href="/contato/">Falar com a Fóton</a></div></div></section>`)
     .replace(/<link rel="canonical"[^>]*>\n?/, '<meta name="robots" content="noindex">\n').replace(/href="(?!https?:|mailto:|\/)([^"#][^"]*)"/g, 'href="/$1"').replace(/src="(?!https?:|\/)([^"]+)"/g, 'src="/$1"');
   files.set('404.html', nf);
 
   files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${out.map(u => `  <url><loc>${u.loc}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ''}<priority>${u.pri}</priority></url>`).join('\n')}\n</urlset>\n`);
   files.set('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 
-  if (rss) {
-    const items = POSTS.slice(0, 30).map(p => `  <item>\n    <title>${xml(p.t)}</title>\n    <link>${SITE}/${R.postUrl(p)}</link>\n    <guid isPermaLink="true">${SITE}/${R.postUrl(p)}</guid>\n    <pubDate>${new Date((p.iso || '1970-01-01') + 'T12:00:00Z').toUTCString()}</pubDate>\n    <category>${xml(p.c)}</category>\n    <description>${xml(p.e)}</description>\n  </item>`).join('\n');
-    files.set('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n<channel>\n  <title>Blog da Fóton</title>\n  <link>${SITE}/blog/</link>\n  <atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml"/>\n  <description>Guias práticos sobre landing pages, tráfego pago, Google Meu Negócio e hospedagem.</description>\n  <language>pt-BR</language>\n${items}\n</channel>\n</rss>\n`);
-  }
-  return Object.assign(files, {articlePage, count: {pages: PAGES.length, posts: POSTS.length, urls: out.length}});
+  return Object.assign(files, {articlePage, count: {pages: PAGES.length, urls: out.length}});
 }
