@@ -1,0 +1,132 @@
+// Servidor do site da Fóton: entrega o site (com o blog vindo do banco), a API pública,
+// o formulário de contato e o painel em /admin.
+// Uso: DATABASE_URL=postgres://... ADMIN_EMAIL=... ADMIN_PASSWORD=... node server/index.mjs
+import path from 'node:path';
+import express from 'express';
+import {ROOT} from '../tools/pages.mjs';
+import {q, one, migrate, seedAdmin, seedPosts} from './db.mjs';
+import {site} from './content.mjs';
+import {session, login, logout} from './auth.mjs';
+import {createLead} from './leads.mjs';
+import {api as adminApi} from './admin-api.mjs';
+
+await migrate();
+await seedAdmin();
+await seedPosts();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1); // Render fica na frente
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('X-Frame-Options', 'SAMEORIGIN');
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
+
+// endereço canônico: se SITE_URL for um domínio próprio, o endereço .onrender.com redireciona para ele
+const canonicalHost = process.env.SITE_URL ? new URL(process.env.SITE_URL).host : '';
+app.use((req, res, next) => {
+  if (canonicalHost && req.hostname.endsWith('.onrender.com') && !canonicalHost.endsWith('.onrender.com') && req.method === 'GET' && !req.path.startsWith('/healthz'))
+    return res.redirect(301, process.env.SITE_URL.replace(/\/$/, '') + req.originalUrl);
+  next();
+});
+
+app.get('/healthz', wrap(async (req, res) => { await q('select 1'); res.json({ok: true}); }));
+
+// ---------- API ----------
+app.use('/api', express.json({limit: '2mb'}));
+// pedidos que mudam algo só valem vindos do próprio site (proteção contra CSRF)
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin') || req.get('referer') || '';
+  let host = '';
+  try { host = new URL(origin).host; } catch {}
+  if (host !== req.get('host')) return res.status(403).json({error: 'Origem não permitida.'});
+  next();
+});
+app.use('/api', wrap(session));
+app.post('/api/auth/login', wrap(login));
+app.post('/api/auth/logout', wrap(logout));
+app.post('/api/leads', wrap(createLead));
+
+// API pública de leitura (para integrações e apps): só artigos publicados
+app.get('/api/posts', wrap(async (req, res) => {
+  const s = await site();
+  const cat = req.query.categoria;
+  const list = s.POSTS.filter(p => !cat || p.c === cat).map(p => ({slug: p.s, titulo: p.t, categoria: p.c, resumo: p.e, data: p.iso, atualizado: p.upd || p.iso, leitura_min: p.m, capa: p.img ? s.CFG.site + p.img : '', url: `${s.CFG.site}/blog/${p.s}/`}));
+  res.set('Cache-Control', 'public, max-age=60').json({artigos: list});
+}));
+app.get('/api/posts/:slug', wrap(async (req, res) => {
+  const s = await site();
+  const p = s.POSTS.find(x => x.s === req.params.slug);
+  if (!p) return res.status(404).json({error: 'Artigo não encontrado.'});
+  res.set('Cache-Control', 'public, max-age=60').json({slug: p.s, titulo: p.t, categoria: p.c, resumo: p.e, data: p.iso, atualizado: p.upd || p.iso, leitura_min: p.m, capa: p.img ? s.CFG.site + p.img : '', html: p.html, url: `${s.CFG.site}/blog/${p.s}/`});
+}));
+app.use('/api/admin', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, adminApi);
+app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada.'}));
+
+// ---------- imagens do banco ----------
+app.get('/media/:id{/:name}', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(404).end();
+  const etag = `"m${id}"`;
+  if (req.get('if-none-match') === etag) return res.status(304).end();
+  const m = await one('select mime, data from media where id = $1', [id]);
+  if (!m) return res.status(404).end();
+  res.set({'Content-Type': m.mime, 'Cache-Control': 'public, max-age=31536000, immutable', ETag: etag}).send(m.data);
+}));
+
+// ---------- painel ----------
+app.get(/^\/admin$/, (req, res) => res.redirect(301, '/admin/'));
+app.use('/admin', (req, res, next) => {
+  res.set('Cache-Control', 'no-cache');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
+  next();
+}, express.static(path.join(ROOT, 'admin'), {index: 'index.html'}));
+
+// ---------- arquivos do site ----------
+const statics = [['css', 'public, max-age=3600'], ['img', 'public, max-age=604800'], ['js/vendor', 'public, max-age=31536000, immutable']];
+// js/posts.js vem do banco
+app.get('/js/posts.js', wrap(async (req, res) => {
+  const s = await site();
+  res.set('Cache-Control', 'public, max-age=60').type('application/javascript').send(s.files.get('js/posts.js'));
+}));
+for (const [dir, cache] of statics) app.use('/' + dir, express.static(path.join(ROOT, dir), {setHeaders: r => r.set('Cache-Control', cache), fallthrough: false}));
+app.use('/js', express.static(path.join(ROOT, 'js'), {setHeaders: r => r.set('Cache-Control', 'public, max-age=3600'), fallthrough: false}));
+
+// ---------- páginas ----------
+const TYPES = {'.xml': 'application/xml', '.txt': 'text/plain', '.html': 'text/html'};
+app.get(['/sitemap.xml', '/robots.txt', '/rss.xml'], wrap(async (req, res) => {
+  const s = await site(), f = req.path.slice(1);
+  res.set('Cache-Control', 'public, max-age=300').type(TYPES[path.extname(f)] + '; charset=utf-8').send(s.files.get(f));
+}));
+app.get('/feed', (req, res) => res.redirect(301, '/rss.xml'));
+
+app.get(/.*/, wrap(async (req, res) => {
+  const s = await site();
+  let p = req.path.replace(/\/index\.html$/, '/');
+  // /blog/slug -> /blog/slug/
+  if (!p.endsWith('/') && s.files.has(p.slice(1) + '/index.html')) return res.redirect(301, p + '/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
+  const m = p.match(/^\/blog\/([^/]+)\/?$/);
+  if (m && s.redirects.has(m[1])) return res.redirect(301, `/blog/${s.redirects.get(m[1])}/`);
+  const file = s.files.get(p.slice(1) + 'index.html');
+  if (file) return res.set('Cache-Control', 'public, max-age=0, must-revalidate').type('html').send(file);
+  res.status(404).type('html').send(s.files.get('404.html'));
+}));
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return;
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({error: 'Imagem grande demais (máximo 12 MB).'});
+  if (err.type === 'entity.too.large') return res.status(413).json({error: 'Conteúdo grande demais.'});
+  if (err.status === 404 || err.statusCode === 404) return res.status(404).send('Não encontrado.');
+  res.status(500).json({error: 'Erro no servidor. Tente de novo.'});
+});
+
+const port = Number(process.env.PORT) || 3000;
+app.listen(port, () => console.log(`Fóton no ar em http://localhost:${port}`));
