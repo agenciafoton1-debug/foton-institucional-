@@ -42,7 +42,9 @@ function readLogo(){
   const out = [];
   for (let y = 0; y < CROP.h; y += 2) for (let x = 0; x < CROP.w; x += 2) {
     const i = (y * CROP.w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
-    if (r + g + b < 330 || isOrb(x + CROP.x, y + CROP.y)) continue;
+    if (r + g + b < 330) continue;
+    // perto da esfera só ficam os pixels brancos (o topo do "o"); a esfera e o brilho dela são desenhados à parte
+    if (isOrb(x + CROP.x, y + CROP.y) && (r < 200 || g < 200 || b < 200)) continue;
     out.push({x, y, r, g, b});
   }
   return out;
