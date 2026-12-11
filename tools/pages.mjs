@@ -39,20 +39,23 @@ const abs = (SITE, u) => /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? ''
  * @param {boolean} [o.rss] gera também rss.xml e o link para ele no <head>
  * @returns {Map<string,string>} caminho do arquivo -> conteúdo
  */
-export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}){
+export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false, AUTHORS = [], POPULAR = []}){
   const SITE = (CFG.site || '').replace(/\/$/, '');
   const esc = R.esc;
   const ORG = {'@context': 'https://schema.org', '@type': 'Organization', name: CFG.nome || 'Fóton Publicidade', url: SITE + '/', logo: SITE + '/img/logo-foton.png'};
   const files = new Map();
 
-  function page({view, path: here, title, desc, articleHTML, jsonld, ogType, keepScripts, image, noindex}){
+  // imagem de compartilhamento: a capa do artigo vira um JPG 1200x630 (WhatsApp e LinkedIn não leem WebP direito)
+  const shareImg = p => p && p.coverId ? {url: `${SITE}/media/${p.coverId}/compartilhar.jpg`, w: 1200, h: 630, alt: p.imgAlt || p.t} : {url: SITE + '/img/og-foton.jpg', w: 1200, h: 630, alt: CFG.nome || 'Fóton Publicidade'};
+
+  function page({view, path: here, title, desc, articleHTML, jsonld, ogType, keepScripts, image, noindex, og}){
     let h = TPL;
     // só a seção desta página fica no HTML
     h = h.replace(/<!-- =+ [^\n]* =+ -->\n?/g, '');
     h = h.replace(/<section class="view" data-view="([a-z]+)"( hidden)?>[\s\S]*?\n<\/section>\n?/g, (m, v) => v === view ? m.replace(' hidden>', '>') : '');
     h = h.replace('data-page="{{PAGE}}"', `data-page="${view}"`);
     if (articleHTML) h = h.replace('<!--ARTICLE-->', articleHTML);
-    if (view === 'blog') h = h.replace('<!--POSTS-->', POSTS.map((p, k) => R.postCard(p, k === 0)).join(''));
+    if (view === 'blog') h = h.replace('<!--POSTS-->', POSTS.map((p, k) => R.postCard(p, k === 0)).join('')).replace('<!--POPULAR-->', R.popular(POPULAR));
     // links internos: #sobre -> sobre/ ; âncoras da própria página continuam na página
     h = h.replace(/href="#([a-z-]+)"/g, (m, id) => VIEWS.includes(id) ? `href="${PATH[id]}"` : `href="${here}#${id}"`);
     // metadados
@@ -65,7 +68,12 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
     h = h.replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">`);
     h = h.replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(desc)}">`);
     h = h.replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`);
-    h = h.replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(abs(SITE, image || '/img/og-foton.jpg'))}">`);
+    const im = og || {url: abs(SITE, image || '/img/og-foton.jpg'), w: 1200, h: 630, alt: CFG.nome || 'Fóton Publicidade'};
+    h = h.replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(im.url)}">\n<meta property="og:image:width" content="${im.w}">\n<meta property="og:image:height" content="${im.h}">\n<meta property="og:image:alt" content="${esc(im.alt)}">`);
+    h = h.replace(/<meta name="twitter:card" content="[^"]*">/, `<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${esc(title)}">\n<meta name="twitter:description" content="${esc(desc)}">\n<meta name="twitter:image" content="${esc(im.url)}">${(og && og.extra) || ''}`);
+    // Search Console (verificação) e Google Analytics (só carrega depois do aceite do visitante)
+    if (CFG.gsc) h = h.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta name="google-site-verification" content="${esc(CFG.gsc)}">`);
+    if (CFG.ga4) h = h.replace('</body>', `<script src="js/consent.js" data-ga="${esc(CFG.ga4)}" defer></script>\n</body>`);
     h = h.replace(/<meta name="claude:search"[^>]*>\n?/, '');
     if (noindex) h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex">');
     const ld = [ORG, ...(jsonld || [])].map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
@@ -77,17 +85,38 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
     return `<!DOCTYPE html>\n<!-- Gerado por tools/pages.mjs. Edite src/site.html, js/posts.js ou js/config.js (ou os artigos pelo painel). -->\n` + h.replace(/^<!DOCTYPE html>\n?/, '');
   }
 
+  const authorUrl = a => `${SITE}/blog/autor/${a.slug}/`;
+  const person = a => ({'@type': 'Person', name: a.name, url: authorUrl(a), ...(a.job ? {jobTitle: a.job} : {}), ...(a.photo ? {image: abs(SITE, a.photo)} : {}), ...([a.linkedin, a.instagram].filter(Boolean).length ? {sameAs: [a.linkedin, a.instagram].filter(Boolean)} : {})});
+
   function articlePage(p, opts = {}){
     const here = R.postUrl(p);
-    const img = p.img ? abs(SITE, p.img) : SITE + '/img/og-foton.jpg';
+    const im = shareImg(p);
+    const faq = R.faqs(p.html || '');
+    const og = {...im, extra: `\n<meta property="article:published_time" content="${esc(p.iso_full || p.iso)}">${p.upd ? `\n<meta property="article:modified_time" content="${esc(p.upd_full || p.upd)}">` : ''}\n<meta property="article:section" content="${esc(p.c)}">${p.author ? `\n<meta property="article:author" content="${esc(authorUrl(p.author))}">` : ''}`};
     const ld = [
-      {'@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.t, description: p.e, datePublished: p.iso, dateModified: p.upd || p.iso, articleSection: p.c, inLanguage: 'pt-BR', mainEntityOfPage: SITE + '/' + here, url: SITE + '/' + here, image: img, author: {'@type': 'Organization', name: ORG.name}, publisher: ORG},
+      {'@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.t, description: p.e, datePublished: p.iso_full || p.iso, dateModified: p.upd_full || p.upd || p.iso, articleSection: p.c, inLanguage: 'pt-BR', wordCount: R.words(p), mainEntityOfPage: SITE + '/' + here, url: SITE + '/' + here, image: {'@type': 'ImageObject', url: im.url, width: im.w, height: im.h}, author: p.author ? person(p.author) : {'@type': 'Organization', name: ORG.name, url: SITE + '/'}, publisher: ORG},
+      ...(faq.length ? [{'@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(f => ({'@type': 'Question', name: f.q, acceptedAnswer: {'@type': 'Answer', text: f.a}}))}] : []),
       {'@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
         {'@type': 'ListItem', position: 1, name: 'Início', item: SITE + '/'},
         {'@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/'},
         {'@type': 'ListItem', position: 3, name: p.t, item: SITE + '/' + here}]},
     ];
-    return page({view: 'artigo', path: here, title: p.seoTitle || `${p.t} · Blog da Fóton`, desc: p.seoDesc || p.e, ogType: 'article', jsonld: ld, image: p.img, articleHTML: R.article(p, opts.related || POSTS, SITE), noindex: opts.noindex});
+    return page({view: 'artigo', path: here, title: p.seoTitle || `${p.t} · Blog da Fóton`, desc: p.seoDesc || p.e, ogType: 'article', jsonld: ld, og, articleHTML: R.article(p, opts.related || POSTS, SITE, POPULAR), noindex: opts.noindex});
+  }
+
+  // página do autor: foto, cargo, bio, redes e a lista dos artigos dele
+  function authorPage(a){
+    const here = `blog/autor/${a.slug}/`;
+    const mine = POSTS.filter(p => p.author && p.author.id === a.id);
+    const ld = [
+      {'@context': 'https://schema.org', '@type': 'ProfilePage', url: SITE + '/' + here, mainEntity: person(a)},
+      {'@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+        {'@type': 'ListItem', position: 1, name: 'Início', item: SITE + '/'},
+        {'@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/'},
+        {'@type': 'ListItem', position: 3, name: a.name, item: SITE + '/' + here}]},
+    ];
+    const og = a.photo ? {url: abs(SITE, a.photo), w: 800, h: 800, alt: a.name} : null;
+    return page({view: 'artigo', path: here, title: `${a.name}${a.job ? ' · ' + a.job : ''} · Blog da Fóton`, desc: (a.bio || `Artigos de ${a.name} no Blog da Fóton.`).slice(0, 160), ogType: 'profile', jsonld: ld, og, articleHTML: R.authorProfile(a, mine)});
   }
 
   const out = [];
@@ -99,6 +128,13 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false}
   for (const p of POSTS) {
     files.set(R.postUrl(p) + 'index.html', articlePage(p));
     out.push({loc: SITE + '/' + R.postUrl(p), pri: '0.7', mod: p.upd || p.iso});
+  }
+
+  // página de autor só para quem tem artigo publicado
+  for (const a of AUTHORS) {
+    if (!POSTS.some(p => p.author && p.author.id === a.id)) continue;
+    files.set(`blog/autor/${a.slug}/index.html`, authorPage(a));
+    out.push({loc: `${SITE}/blog/autor/${a.slug}/`, pri: '0.5'});
   }
 
   // página 404

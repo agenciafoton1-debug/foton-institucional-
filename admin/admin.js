@@ -54,6 +54,7 @@ const routes = [
   [/^#\/leads\/(\d+)$/, viewLead],
   [/^#\/users$/, viewUsers],
   [/^#\/conta$/, viewAccount],
+  [/^#\/config$/, viewSettings],
 ];
 async function route(){
   const h = location.hash || '#/';
@@ -80,7 +81,7 @@ document.addEventListener('click', e => {
 
 let newLeads = 0;
 function shell(h){
-  const nav = [['#/', 'Início'], ['#/posts', 'Artigos'], ['#/media', 'Imagens'], ['#/leads', 'Contatos'], ...(ME.role === 'admin' ? [['#/users', 'Usuários']] : []), ['#/conta', 'Minha conta']];
+  const nav = [['#/', 'Início'], ['#/posts', 'Artigos'], ['#/media', 'Mídia'], ['#/leads', 'Contatos'], ...(ME.role === 'admin' ? [['#/users', 'Usuários'], ['#/config', 'Configurações']] : []), ['#/conta', 'Minha conta']];
   const cur = h === '#/' || h === '#' ? '#/' : nav.slice(1).find(([k]) => h.startsWith(k))?.[0];
   app.innerHTML = `<div class="mobile-bar"><button type="button" id="menu-btn" aria-label="Abrir menu">☰</button><img src="/img/logo-foton.png" alt="Fóton"></div>
   <div class="shell">
@@ -121,7 +122,7 @@ function viewLogin(){
 
 // ---------- início ----------
 async function viewDashboard(){
-  const s = await api('/admin/stats');
+  const [s, v] = await Promise.all([api('/admin/stats'), api('/admin/views').catch(() => ({total: 0, top: []}))]);
   newLeads = s.leads.novos;
   main().innerHTML = `<div class="topbar"><h1>Olá, ${esc(ME.name.split(' ')[0])}</h1><a class="btn" href="#/posts/new">+ Novo artigo</a></div>
   <div class="grid4">
@@ -129,6 +130,9 @@ async function viewDashboard(){
     <a class="card stat" href="#/posts" style="text-decoration:none;color:inherit"><b>${s.posts.agendados + s.posts.rascunhos}</b><span>${s.posts.agendados} agendados · ${s.posts.rascunhos} rascunhos</span></a>
     <a class="card stat" href="#/leads" style="text-decoration:none;color:inherit"><b>${s.leads.novos}</b><span>contatos novos sem resposta</span></a>
     <a class="card stat" href="#/leads" style="text-decoration:none;color:inherit"><b>${s.leads.mes}</b><span>contatos nos últimos 30 dias</span></a>
+  </div>
+  <div class="card" style="margin-bottom:22px"><h2>Mais lidos nos últimos 30 dias <span class="muted small">(${v.total} leituras de artigos)</span></h2>
+    ${v.top.length ? `<div class="list">${v.top.map((x, i) => `<a class="row lead-row" href="#/posts/${x.id}"><div style="min-width:0"><div class="t">${i + 1}. ${esc(x.title)}</div><div class="m">/blog/${esc(x.slug)}/</div></div><div class="r"><b>${x.n}</b><span class="m">leituras</span></div></a>`).join('')}</div>` : '<p class="muted">Ainda sem leituras contadas. A contagem começa agora e aparece aqui e no blog ("Mais lidos").</p>'}
   </div>
   ${(() => {
     const st = Object.fromEntries(s.crm.stages.map(x => [x.status, x]));
@@ -175,7 +179,7 @@ async function viewPosts(){
 }
 
 // limpeza do que é colado de Word/Google Docs/sites: mantém só a estrutura
-const ALLOWED = {P:1, H2:1, H3:1, B:1, STRONG:1, I:1, EM:1, U:1, A:1, UL:1, OL:1, LI:1, BLOCKQUOTE:1, BR:1, IMG:1, FIGURE:1, FIGCAPTION:1, ASIDE:1, HR:1, TABLE:1, THEAD:1, TBODY:1, TR:1, TH:1, TD:1};
+const ALLOWED = {P:1, H2:1, H3:1, B:1, STRONG:1, I:1, EM:1, U:1, A:1, UL:1, OL:1, LI:1, BLOCKQUOTE:1, BR:1, IMG:1, FIGURE:1, FIGCAPTION:1, ASIDE:1, HR:1, TABLE:1, THEAD:1, TBODY:1, TR:1, TH:1, TD:1, DETAILS:1, SUMMARY:1};
 function cleanPaste(html){
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const walk = node => {
@@ -201,8 +205,8 @@ function cleanPaste(html){
 
 async function viewEditor(id){
   const isNew = id === 'new';
-  const [{categories}, data] = await Promise.all([api('/admin/categories'), isNew ? {post: null} : api('/admin/posts/' + id)]);
-  let p = data.post || {title: '', slug: '', excerpt: '', category: '', body_html: '', cover_id: null, cover_url: '', cover_alt: '', seo_title: '', seo_desc: '', author: '', status: 'draft', published_at: null, state: 'rascunho'};
+  const [{categories}, data, {authors}] = await Promise.all([api('/admin/categories'), isNew ? {post: null} : api('/admin/posts/' + id), api('/admin/authors')]);
+  let p = data.post || {title: '', slug: '', excerpt: '', category: '', body_html: '', cover_id: null, cover_url: '', cover_alt: '', seo_title: '', seo_desc: '', author: '', author_id: ME.id, status: 'draft', published_at: null, state: 'rascunho'};
   let slugTouched = !isNew, dirty = false, mode = 'visual';
   const backupKey = 'foton-rascunho-' + id;
   const backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
@@ -232,6 +236,7 @@ async function viewEditor(id){
         <button type="button" data-cmd="tip" title="Caixa de destaque">★ Destaque</button>
         <button type="button" data-cmd="img" title="Inserir imagem">Imagem</button>
         <button type="button" data-cmd="hr" title="Linha divisória">―</button>
+        <button type="button" data-cmd="faq" title="Pergunta frequente (vira dado estruturado FAQ para o Google)">? Pergunta</button>
         <span class="sep"></span>
         <button type="button" data-cmd="undo" title="Desfazer">↶</button>
         <button type="button" data-cmd="redo" title="Refazer">↷</button>
@@ -262,7 +267,9 @@ async function viewEditor(id){
         <div class="cover-box" id="e-cover" tabindex="0" role="button" aria-label="Escolher imagem de capa"></div>
         <div class="field" style="margin-top:8px"><input type="text" id="e-calt" placeholder="Descrição da imagem (acessibilidade)" value="${esc(p.cover_alt)}" aria-label="Descrição da imagem de capa"></div>
         <div class="hint muted small" style="margin-top:-8px">Sem capa, o site usa a arte de fótons padrão.</div>
-        <div class="field" style="margin-top:14px"><label for="e-author">Autor</label><input type="text" id="e-author" value="${esc(p.author)}" placeholder="Fóton Publicidade"></div>
+        <div class="field" style="margin-top:14px"><label for="e-author">Autor</label>${ME.role === 'admin'
+          ? `<select id="e-author"><option value="">Fóton Publicidade (sem autor)</option>${authors.map(a => `<option value="${a.id}"${a.id === p.author_id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><div class="hint"><span>O artigo aparece na página deste autor.</span></div>`
+          : `<input type="text" id="e-author" value="${esc(p.author_name || ME.name)}" readonly><div class="hint"><span>O artigo fica no seu nome.</span></div>`}</div>
       </div>
       <div class="card">
         <h3>Google (SEO)</h3>
@@ -275,6 +282,10 @@ async function viewEditor(id){
     </div>
   </div>`;
 
+  if (!isNew && ME.role !== 'admin' && p.author_id && p.author_id !== ME.id) {
+    main().insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:16px;border-color:#5a4520">Este artigo é de ${esc(p.author_name || 'outro autor')}. Você pode ler, mas só o autor ou um administrador pode salvar mudanças.</div>`);
+    $$('#b-pub, #b-draft, #b-del').forEach(b => { if (b) b.disabled = true; });
+  }
   const body = $('#e-body'), src = $('#e-src');
   body.innerHTML = p.body_html;
   const coverBox = $('#e-cover');
@@ -285,7 +296,7 @@ async function viewEditor(id){
   const collect = status => ({
     title: $('#e-title').value, slug: $('#e-slug').value, excerpt: $('#e-exc').value, category: $('#e-cat').value,
     body_html: html(), cover_id: p.cover_id, cover_alt: $('#e-calt').value, seo_title: $('#e-st').value, seo_desc: $('#e-sd').value,
-    author: $('#e-author').value, status, published_at: $('#e-date').value ? new Date($('#e-date').value).toISOString() : null, updated_at: p.updated_at,
+    author_id: ME.role === 'admin' ? $('#e-author').value : undefined, id: p.id, status, published_at: $('#e-date').value ? new Date($('#e-date').value).toISOString() : null, updated_at: p.updated_at,
   });
   const counters = () => {
     const c = (el, out, max) => { const n = $(el).value.length; $(out).innerHTML = `<span class="${n > max ? 'over' : ''}">${n}/${max}</span>`; };
@@ -296,7 +307,7 @@ async function viewEditor(id){
     $('#sn-d').textContent = d.length > 160 ? d.slice(0, 157) + '...' : d;
     $('#sn-u').textContent = location.host + ' › blog › ' + ($('#e-slug').value || '...');
     const words = (html().replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
-    $('#e-words').textContent = `${words} palavras · cerca de ${Math.max(2, Math.round(words / 200))} min de leitura`;
+    $('#e-words').textContent = `${words} palavras · cerca de ${Math.max(1, Math.ceil(words / 200))} min de leitura`;
   };
   const touch = () => {
     dirty = true; counters();
@@ -360,6 +371,12 @@ async function viewEditor(id){
         break;
       }
       case 'hr': ex('insertHTML', '<hr><p><br></p>'); break;
+      case 'faq': {
+        const qq = prompt('Pergunta (ex.: Quanto custa uma landing page?):', ''); if (!qq) break;
+        const aa = prompt('Resposta curta e direta:', ''); if (!aa) break;
+        ex('insertHTML', `<details><summary>${esc(qq)}</summary><p>${esc(aa)}</p></details><p><br></p>`);
+        break;
+      }
       case 'undo': ex('undo'); break;
       case 'redo': ex('redo'); break;
       case 'clear': ex('removeFormat'); ex('unlink'); break;
@@ -418,7 +435,7 @@ async function viewEditor(id){
   };
   if (backup) {
     $('#bk-yes')?.addEventListener('click', () => {
-      for (const [k, sel] of [['title', '#e-title'], ['slug', '#e-slug'], ['excerpt', '#e-exc'], ['category', '#e-cat'], ['cover_alt', '#e-calt'], ['seo_title', '#e-st'], ['seo_desc', '#e-sd'], ['author', '#e-author']]) $(sel).value = backup[k] || '';
+      for (const [k, sel] of [['title', '#e-title'], ['slug', '#e-slug'], ['excerpt', '#e-exc'], ['category', '#e-cat'], ['cover_alt', '#e-calt'], ['seo_title', '#e-st'], ['seo_desc', '#e-sd']]) $(sel).value = backup[k] || '';
       body.innerHTML = backup.body_html || ''; $('#bk').remove(); dirty = true; counters();
     });
     $('#bk-no')?.addEventListener('click', () => { localStorage.removeItem(backupKey); $('#bk').remove(); });
@@ -435,7 +452,7 @@ async function viewEditor(id){
         const {revision} = await api('/admin/revisions/' + b.dataset.rev);
         const d = revision.data;
         $('#e-title').value = d.title; $('#e-slug').value = d.slug; $('#e-exc').value = d.excerpt; $('#e-cat').value = d.category;
-        $('#e-st').value = d.seo_title; $('#e-sd').value = d.seo_desc; $('#e-author').value = d.author || ''; $('#e-calt').value = d.cover_alt || '';
+        $('#e-st').value = d.seo_title; $('#e-sd').value = d.seo_desc; if (ME.role === 'admin' && 'author_id' in d) $('#e-author').value = d.author_id || ''; $('#e-calt').value = d.cover_alt || '';
         if (mode !== 'visual') toggleSource();
         body.innerHTML = d.body_html; touch();
         toast('Versão carregada no editor. Salve para aplicar.');
@@ -480,8 +497,8 @@ async function askAlt(media){
 }
 async function viewMedia(){
   let {media} = await api('/admin/media');
-  main().innerHTML = `<div class="topbar"><h1>Imagens</h1></div>
-  <label class="drop" id="md-drop">Arraste imagens para cá ou <u>clique para enviar</u>. Elas são convertidas para WebP e reduzidas para carregar rápido no celular.<input type="file" accept="image/*" multiple hidden id="md-file"></label>
+  main().innerHTML = `<div class="topbar"><h1>Mídia</h1></div>
+  <label class="drop" id="md-drop">Envie as fotos antes de escrever: depois, no editor, é só escolher na capa ou no botão Imagem. Arraste para cá ou <u>clique para enviar</u>. Elas são convertidas para WebP e reduzidas para carregar rápido no celular.<input type="file" accept="image/*" multiple hidden id="md-file"></label>
   <div class="media-grid" id="md-grid"></div>`;
   const draw = () => { $('#md-grid').innerHTML = media.length ? media.map(x => `<button type="button" class="media-item" data-id="${x.id}"><img src="${esc(x.url)}" alt="" loading="lazy"><div>${esc(x.alt || x.filename)} · ${x.width}×${x.height} · ${Math.round(x.bytes / 1024)} KB</div></button>`).join('') : '<div class="empty">Nenhuma imagem enviada.</div>'; };
   draw();
@@ -670,7 +687,12 @@ async function viewLead(id){
     $$('.quick [data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.d)); d.setHours(9, 0, 0, 0); $('#nx-d').value = toLocalInput(d); if (!$('#nx-a').value) $('#nx-a').focus(); });
     let kind = 'ligacao';
     $('#ak').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; $$('#ak button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
-    $('#af').onsubmit = async e => {
+    api('/admin/me/author').then(({profile}) => { $('#apf-f').className = ''; $('#apf-f').innerHTML = profileFields(profile); bindProfile($('#apf')); });
+  $('#apf').onsubmit = async e => {
+    e.preventDefault(); $('#apf-err').textContent = '';
+    try { await api('/admin/me/author', {method: 'PUT', body: readProfile($('#apf'))}); toast('Perfil salvo.'); } catch (err) { $('#apf-err').textContent = err.message; }
+  };
+  $('#af').onsubmit = async e => {
       e.preventDefault();
       try { const r = await api(`/admin/leads/${l.id}/activities`, {method: 'POST', body: {kind, body: $('#ab').value}}); l = r.lead; acts = r.activities; toast('Registrado.'); draw(acts); }
       catch (err) { toast(err.message, true); }
@@ -694,7 +716,7 @@ async function viewUsers(){
   const {users} = await api('/admin/users');
   main().innerHTML = `<div class="topbar"><h1>Usuários</h1><button class="btn" type="button" id="u-new">+ Novo usuário</button></div>
   <p class="muted">Editores criam, editam e publicam artigos e veem os contatos. Administradores também gerenciam usuários e podem excluir contatos. A conta principal é sempre administradora e não pode ser excluída nem desativada.</p>
-  <div class="list" id="ul">${users.map(u => `<div class="row lead-row"><div><div class="t">${esc(u.name)} ${u.owner ? '<span class="badge publicado">Conta principal</span>' : ''} ${u.id === ME.id ? '<span class="badge">você</span>' : ''}</div><div class="m">${esc(u.email)} · ${u.role === 'admin' ? 'Administrador' : 'Editor'} · ${u.last_login_at ? 'último acesso ' + fmtDate(u.last_login_at) : 'nunca entrou'}</div></div>
+  <div class="list" id="ul">${users.map(u => `<div class="row lead-row"><div><div class="t">${esc(u.name)} ${u.owner ? '<span class="badge publicado">Conta principal</span>' : ''} ${u.id === ME.id ? '<span class="badge">você</span>' : ''}</div><div class="m">${esc(u.email)} · ${u.role === 'admin' ? 'Administrador' : 'Editor'}${u.posts ? ` · ${u.posts} artigo(s)` : ''} · ${u.last_login_at ? 'último acesso ' + fmtDate(u.last_login_at) : 'nunca entrou'}</div></div>
     <div class="r" style="flex-direction:row">${u.active ? '' : '<span class="badge descartado">Desativado</span>'}${u.id === ME.id ? '' : `<button class="btn ghost sm" type="button" data-edit="${u.id}">Editar</button>`}${u.id === ME.id || u.owner ? '' : `<button class="btn danger sm" type="button" data-del="${u.id}">Excluir</button>`}</div></div>`).join('')}</div>`;
   const form = u => {
     const m = modal(`<div class="head"><h2>${u ? 'Editar usuário' : 'Novo usuário'}</h2><button class="btn ghost sm" type="button" data-close>Fechar</button></div>
@@ -704,11 +726,14 @@ async function viewUsers(){
       <div class="field"><label for="uf-r">Nível</label><select id="uf-r" ${u?.owner ? 'disabled' : ''}><option value="editor">Editor</option><option value="admin"${u?.role === 'admin' ? ' selected' : ''}>Administrador</option></select></div>
       <div class="field"><label for="uf-p">${u ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial'}</label><input type="text" id="uf-p" autocomplete="new-password" minlength="8" ${u ? '' : 'required'} placeholder="mínimo 8 caracteres"></div>
       ${u && !u.owner ? `<div class="field"><label><input type="checkbox" id="uf-a" ${u.active ? 'checked' : ''}> Acesso ativo</label></div>` : ''}
+      <h3 style="margin-top:18px">Perfil de autor</h3>
+      ${profileFields(u || {})}
       <p class="err" id="uf-err"></p>
       <button class="btn">Salvar</button></form>`);
+    bindProfile(m.el);
     $('#uf', m.el).onsubmit = async e => {
       e.preventDefault();
-      const body = {name: $('#uf-n', m.el).value, role: $('#uf-r', m.el).value};
+      const body = {name: $('#uf-n', m.el).value, role: $('#uf-r', m.el).value, ...readProfile(m.el)};
       if ($('#uf-p', m.el).value) body.password = $('#uf-p', m.el).value;
       try {
         if (u) await api('/admin/users/' + u.id, {method: 'PATCH', body: {...body, ...($('#uf-a', m.el) ? {active: $('#uf-a', m.el).checked} : {})}});
@@ -736,11 +761,17 @@ function viewAccount(){
     <div class="field"><label for="af-e">E-mail de login</label><input type="email" id="af-e" required value="${esc(ME.email)}" ${ME.owner ? 'readonly title="O e-mail da conta principal é fixo."' : ''}></div>
     <div class="field"><label for="af-c">Senha atual (para confirmar)</label><input type="password" id="af-c" autocomplete="current-password" required></div>
     <p class="err" id="af-err"></p><button class="btn">Salvar</button></form></div>
+  <div class="card" style="max-width:460px;margin-bottom:16px"><form id="apf"><h2>Meu perfil de autor</h2><p class="muted small">Aparece no fim dos seus artigos e na sua página no blog.</p><div id="apf-f" class="muted">Carregando...</div><p class="err" id="apf-err"></p><button class="btn">Salvar perfil</button></form></div>
   <div class="card" style="max-width:460px">
   <form id="pf"><h2>Trocar senha</h2>
     <div class="field"><label for="pf-c">Senha atual</label><input type="password" id="pf-c" autocomplete="current-password" required></div>
     <div class="field"><label for="pf-n">Nova senha</label><input type="password" id="pf-n" autocomplete="new-password" minlength="8" required><div class="hint"><span>Mínimo 8 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.</span></div></div>
     <p class="err" id="pf-err"></p><button class="btn">Salvar nova senha</button></form></div>`;
+  api('/admin/me/author').then(({profile}) => { $('#apf-f').className = ''; $('#apf-f').innerHTML = profileFields(profile); bindProfile($('#apf')); });
+  $('#apf').onsubmit = async e => {
+    e.preventDefault(); $('#apf-err').textContent = '';
+    try { await api('/admin/me/author', {method: 'PUT', body: readProfile($('#apf'))}); toast('Perfil salvo.'); } catch (err) { $('#apf-err').textContent = err.message; }
+  };
   $('#af').onsubmit = async e => {
     e.preventDefault();
     try { ME = (await api('/admin/me/profile', {method: 'POST', body: {name: $('#af-n').value, email: $('#af-e').value, current: $('#af-c').value}})).user; toast('Dados salvos. Use o novo e-mail no próximo login.'); shell('#/conta'); viewAccount(); }
@@ -750,6 +781,46 @@ function viewAccount(){
     e.preventDefault();
     try { await api('/admin/me/password', {method: 'POST', body: {current: $('#pf-c').value, next: $('#pf-n').value}}); toast('Senha trocada. As outras sessões foram encerradas.'); e.target.reset(); $('#pf-err').textContent = ''; }
     catch (err) { $('#pf-err').textContent = err.message; }
+  };
+}
+
+// ---------- perfil de autor (usado em Usuários e em Minha conta) ----------
+function profileFields(u){
+  return `<div class="field"><label>Foto</label><div class="pf-photo"><span class="pf-av" data-photo>${u.photo_url ? `<img src="${esc(u.photo_url)}" alt="">` : esc((u.name || '?')[0])}</span>
+      <div class="actions"><button class="btn ghost sm" type="button" data-pick>Escolher foto</button><button class="btn ghost sm" type="button" data-unpick${u.photo_id ? '' : ' hidden'}>Remover</button></div></div>
+      <input type="hidden" name="photo_id" value="${u.photo_id || ''}"></div>
+    <div class="field"><label>Cargo</label><input type="text" name="job_title" maxlength="80" value="${esc(u.job_title || '')}" placeholder="Ex.: Especialista em tráfego pago"></div>
+    <div class="field"><label>Bio</label><textarea name="bio" rows="4" maxlength="600" placeholder="2 ou 3 frases sobre a experiência da pessoa. Aparece no fim de cada artigo e na página do autor.">${esc(u.bio || '')}</textarea></div>
+    <div class="field"><label>LinkedIn</label><input type="text" name="linkedin" value="${esc(u.linkedin || '')}" placeholder="https://www.linkedin.com/in/..."></div>
+    <div class="field"><label>Instagram</label><input type="text" name="instagram" value="${esc(u.instagram || '')}" placeholder="https://instagram.com/..."></div>
+    <div class="field"><label>Endereço da página de autor</label><div class="slug" style="margin:0"><span>/blog/autor/</span><input type="text" name="author_slug" value="${esc(u.author_slug || '')}"><span>/</span></div>
+      <div class="hint"><span>${u.posts ? `<a href="/blog/autor/${esc(u.author_slug)}/" target="_blank" rel="noopener">Ver página ↗</a> · ${u.posts} artigo(s)` : 'A página aparece no site quando houver um artigo publicado.'}</span></div></div>`;
+}
+function bindProfile(root){
+  const av = $('[data-photo]', root), hid = $('[name=photo_id]', root), un = $('[data-unpick]', root);
+  $('[data-pick]', root).onclick = () => pickMedia(m => { hid.value = m.id; av.innerHTML = `<img src="${esc(m.url)}" alt="">`; un.hidden = false; });
+  un.onclick = () => { hid.value = ''; av.textContent = '?'; un.hidden = true; };
+}
+const readProfile = root => Object.fromEntries(['photo_id', 'job_title', 'bio', 'linkedin', 'instagram', 'author_slug'].map(k => [k, $(`[name=${k}]`, root).value]));
+
+// ---------- configurações ----------
+async function viewSettings(){
+  const {settings: st} = await api('/admin/settings');
+  main().innerHTML = `<div class="topbar"><h1>Configurações</h1></div>
+  <form class="card" id="sf" style="max-width:640px">
+    <h2>Google Analytics 4</h2>
+    <div class="field"><label for="s-ga">ID de medição</label><input type="text" id="s-ga" value="${esc(st.ga4_id || '')}" placeholder="G-XXXXXXXXXX">
+      <div class="hint"><span>No Analytics: Administrador › Fluxos de dados › seu site › ID da métrica. Os visitantes veem um aviso de cookies e só são medidos se aceitarem (LGPD).</span></div></div>
+    <h2 style="margin-top:22px">Google Search Console</h2>
+    <div class="field"><label for="s-gsc">Código de verificação</label><input type="text" id="s-gsc" value="${esc(st.gsc_verification || '')}" placeholder='Cole a tag &lt;meta name="google-site-verification" ...&gt; ou só o código'>
+      <div class="hint"><span>No Search Console: Adicionar propriedade › Prefixo do URL › Tag HTML. Depois de salvar aqui, clique em Verificar lá. O mapa do site para enviar é ${esc(location.origin)}/sitemap.xml</span></div></div>
+    <p class="err" id="s-err"></p>
+    <button class="btn">Salvar</button>
+  </form>`;
+  $('#sf').onsubmit = async e => {
+    e.preventDefault(); $('#s-err').textContent = '';
+    try { await api('/admin/settings', {method: 'PUT', body: {ga4_id: $('#s-ga').value.trim(), gsc_verification: $('#s-gsc').value.trim()}}); toast('Configurações salvas. Já valem no site.'); }
+    catch (err) { $('#s-err').textContent = err.message; }
   };
 }
 

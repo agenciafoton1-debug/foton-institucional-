@@ -9,12 +9,14 @@ const MES = {jan:1, fev:2, mar:3, abr:4, mai:5, jun:6, jul:7, ago:8, set:9, out:
 const isoDate = d => { const m = String(d).match(/(\d+)\s+(\w{3})\w*\s+(\d{4})/); return m ? `${m[3]}-${String(MES[m[2].toLowerCase()] || 1).padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 const slugify = t => strip(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+// palavras do texto do artigo (sem as tags); o tempo de leitura sai daqui, a ~200 palavras por minuto
+const words = p => (strip(p.html != null ? p.html : (p.b || []).map(x => typeof x === 'string' ? x : x.h || x.tip || (x.l || x.n || []).join(' ')).join(' ')).match(/\S+/g) || []).length;
+const readMin = n => Math.max(1, Math.ceil(n / 200));
 function prep(list){
-  return (list || []).map((p, i) => {
-    const words = strip(p.html || JSON.stringify(p.b || [])).split(/\s+/).length;
-    return {...p, i, m: Math.max(2, Math.round(words / 200)), iso: isoDate(p.d)};
-  });
+  return (list || []).map((p, i) => ({...p, i, m: readMin(words(p)), iso: p.iso || isoDate(p.d)}));
 }
+// perguntas frequentes no texto: blocos <details><summary>Pergunta</summary>resposta</details>
+const faqs = h => [...String(h).matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g)].map(m => ({q: strip(m[1]).trim(), a: strip(m[2]).replace(/\s+/g, ' ').trim()})).filter(f => f.q && f.a);
 
 // capa abstrata por assunto: o fóton da logo (esfera com rastro) encontra um desenho do tema.
 // Não é foto de caso real. Cada assunto tem seu desenho; a posição varia por artigo.
@@ -54,6 +56,8 @@ function cover(n, cat){
 // capa: foto enviada pelo painel (p.img) ou a arte abstrata gerada
 const coverOf = (p, eager) => p.img ? `<img src="${esc(p.img)}" alt="${esc(p.imgAlt || '')}"${eager ? '' : ' loading="lazy"'} decoding="async">` : cover(p.i + 1, p.c);
 const postUrl = p => `blog/${p.s}/`;
+const authorUrl = a => `blog/autor/${a.slug}/`;
+const avatar = (a, size) => a.photo ? `<img class="avatar" src="${esc(a.photo)}" alt="" width="${size}" height="${size}" loading="lazy">` : `<span class="avatar" aria-hidden="true" style="width:${size}px;height:${size}px">${esc(a.name.trim()[0] || 'F')}</span>`;
 const postCard = (p, big, hn) => `<article class="post${big ? ' feat' : ''}">
   <div class="cover">${coverOf(p, big)}</div>
   <div class="body"><span class="cat">${esc(p.c)}</span><${hn || (big ? 'h2' : 'h3')}><a class="stretch" href="${postUrl(p)}">${esc(p.t)}</a></${hn || (big ? 'h2' : 'h3')}><p>${esc(p.e)}</p>
@@ -83,7 +87,24 @@ const CTA = {
 const htmlBody = h => String(h).replace(/<h2>([\s\S]*?)<\/h2>/g, (m, t) => `<h2 id="${slugify(t)}">${t}</h2>`);
 const htmlHeads = h => [...String(h).matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map(m => ({h: m[1]}));
 
-function article(p, posts, site){
+// caixa do autor no fim do artigo
+const authorBox = a => `<aside class="author-box">${avatar(a, 64)}<div><p class="ab-k">Escrito por</p><p class="ab-n"><a href="${authorUrl(a)}">${esc(a.name)}</a>${a.job ? ` <span>· ${esc(a.job)}</span>` : ''}</p>${a.bio ? `<p class="ab-b">${esc(a.bio)}</p>` : ''}<a class="ab-more" href="${authorUrl(a)}">Ver todos os artigos</a></div></aside>`;
+
+// lista "Mais lidos" (últimos 30 dias)
+const popular = (list, skip) => {
+  const l = (list || []).filter(x => x !== skip && (!skip || x.s !== skip.s)).slice(0, 5);
+  return l.length ? `<section class="popular" aria-labelledby="pop-h"><h2 id="pop-h">Mais lidos</h2><ol>${l.map(x => `<li><a href="${postUrl(x)}"><span class="cat">${esc(x.c)}</span><b>${esc(x.t)}</b><span class="pm">${x.m} min de leitura</span></a></li>`).join('')}</ol></section>` : '';
+};
+
+// página pública do autor
+function authorProfile(a, posts){
+  const links = [[a.linkedin, 'LinkedIn'], [a.instagram, 'Instagram']].filter(x => x[0]);
+  return `<nav class="crumbs" aria-label="Você está em"><ol><li><a href="./">Início</a></li><li><a href="blog/">Blog</a></li><li aria-current="page">${esc(a.name)}</li></ol></nav>
+  <header class="author-head">${avatar(a, 120)}<div><p class="ab-k">Autor</p><h1>${esc(a.name)}</h1>${a.job ? `<p class="ah-job">${esc(a.job)}</p>` : ''}${a.bio ? `<p class="ah-bio">${esc(a.bio)}</p>` : ''}${links.length ? `<p class="ah-links">${links.map(([u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener me">${t}</a>`).join('')}</p>` : ''}</div></header>
+  <section aria-labelledby="ap-h"><h2 class="rel-h" id="ap-h">${posts.length ? `Artigos de ${esc(a.name.split(' ')[0])} (${posts.length})` : 'Nenhum artigo publicado ainda'}</h2><div class="posts">${posts.map(x => postCard(x, false, 'h3')).join('')}</div></section>`;
+}
+
+function article(p, posts, site, pop){
   const heads = p.html != null ? htmlHeads(p.html) : p.b.filter(x => x && x.h);
   const url = (site || '').replace(/\/$/, '') + '/' + postUrl(p);
   const cta = CTA[p.c] || ['Quer aplicar isso na sua empresa?', 'Conte seu momento em uma conversa rápida.'];
@@ -93,19 +114,21 @@ function article(p, posts, site){
   <header class="art-head">
     <a class="cat" href="blog/?cat=${encodeURIComponent(p.c)}">${esc(p.c)}</a><h1>${esc(p.t)}</h1>
     <p class="dek">${esc(p.e)}</p>
-    <div class="meta"><time datetime="${p.iso}">${esc(p.d)}</time>${p.upd && p.upd !== p.iso ? `<span>Atualizado em <time datetime="${p.upd}">${esc(p.updLabel || p.upd)}</time></span>` : ''}<span>${p.m} min de leitura</span><span>Por ${esc(p.autor || 'Fóton Publicidade')}</span></div>
+    <div class="meta"><time datetime="${p.iso}">${esc(p.d)}</time>${p.upd && p.upd !== p.iso ? `<span>Atualizado em <time datetime="${p.upd}">${esc(p.updLabel || p.upd)}</time></span>` : ''}<span>${p.m} min de leitura</span><span>Por ${p.author ? `<a href="${authorUrl(p.author)}">${esc(p.author.name)}</a>` : esc(p.autor || 'Fóton Publicidade')}</span></div>
   </header>
   <div class="cover">${coverOf(p, true)}</div>
   <div class="art-grid">
     ${heads.length >= 2 ? `<nav class="toc" aria-label="Neste artigo"><b>Neste artigo</b><ol>${heads.map(h => `<li><a href="${postUrl(p)}#${slugify(h.h)}">${strip(h.h)}</a></li>`).join('')}</ol></nav>` : '<span></span>'}
     <div class="art-body">${p.html != null ? htmlBody(p.html) : p.b.map(block).join('')}
       <div class="share"><span>Compartilhar</span><a href="https://wa.me/?text=${share}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/></svg>LinkedIn</a><button type="button" class="copy" data-url="${esc(url)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copiar link</button></div>
+      ${p.author ? authorBox(p.author) : ''}
       <aside class="art-cta"><h2>${esc(cta[0])}</h2><p>${esc(cta[1])}</p><a class="btn" href="contato/?assunto=${encodeURIComponent(p.c)}">Falar com a Fóton</a></aside>
     </div>
   </div>
-  ${related(p, posts)}`;
+  ${related(p, posts)}
+  ${popular(pop, p)}`;
 }
 
-const R = {esc, strip, cover, coverOf, htmlBody, prep, postCard, postUrl, block, article, related, isoDate, slugify};
+const R = {esc, strip, cover, coverOf, htmlBody, prep, words, readMin, faqs, popular, authorProfile, authorBox, postCard, postUrl, block, article, related, isoDate, slugify};
 if (typeof module === 'object' && module.exports) module.exports = R; else root.FR = R;
 })(typeof window !== 'undefined' ? window : globalThis);

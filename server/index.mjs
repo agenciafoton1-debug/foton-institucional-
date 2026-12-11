@@ -3,9 +3,10 @@
 // Uso: DATABASE_URL=postgres://... ADMIN_EMAIL=... ADMIN_PASSWORD=... node server/index.mjs
 import path from 'node:path';
 import express from 'express';
+import sharp from 'sharp';
 import {ROOT} from '../tools/pages.mjs';
 import {q, one, migrate, seedAdmin, seedPosts, copyFromOld} from './db.mjs';
-import {site} from './content.mjs';
+import {site, countView} from './content.mjs';
 import {session, login, logout} from './auth.mjs';
 import {createLead} from './leads.mjs';
 import {api as adminApi} from './admin-api.mjs';
@@ -73,6 +74,22 @@ app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada
 // ---------- imagens do banco ----------
 // imagem só é pública quando aparece num artigo publicado; as demais (rascunhos, agendados, biblioteca) só com login
 const usedByPublished = id => one(`select 1 from posts where status = 'published' and published_at <= now() and (cover_id = $1 or body_html like $2) limit 1`, [id, `%/media/${id}/%`]);
+// versão para compartilhar (WhatsApp, LinkedIn, Facebook): JPG 1200x630 recortado da capa, gerado uma vez e guardado em memória
+const shareCache = new Map();
+app.get('/media/:id/compartilhar.jpg', wrap(session), wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(404).end();
+  const pub = !!(await usedByPublished(id));
+  if (!pub && !req.user) return res.status(404).end();
+  let buf = pub ? shareCache.get(id) : null;
+  if (!buf) {
+    const m = await one('select data from media where id = $1', [id]);
+    if (!m) return res.status(404).end();
+    buf = await sharp(m.data).resize(1200, 630, {fit: 'cover', position: 'attention'}).flatten({background: '#050817'}).jpeg({quality: 82, mozjpeg: true}).toBuffer();
+    if (pub) { if (shareCache.size > 200) shareCache.clear(); shareCache.set(id, buf); }
+  }
+  res.set({'Content-Type': 'image/jpeg', 'Cache-Control': pub ? 'public, max-age=86400' : 'private, no-store'}).send(buf);
+}));
 app.get('/media/:id{/:name}', wrap(session), wrap(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) return res.status(404).end();
@@ -121,6 +138,7 @@ app.get(/.*/, wrap(async (req, res) => {
   const m = p.match(/^\/blog\/([^/]+)\/?$/);
   if (m && s.redirects.has(m[1])) return res.redirect(301, `/blog/${s.redirects.get(m[1])}/`);
   const file = s.files.get(p.slice(1) + 'index.html');
+  if (file && m && req.method === 'GET') countView(req, s.ids.get(m[1]));
   if (file) return res.set('Cache-Control', 'public, max-age=0, must-revalidate').type('html').send(file);
   res.status(404).type('html').send(s.files.get('404.html'));
 }));

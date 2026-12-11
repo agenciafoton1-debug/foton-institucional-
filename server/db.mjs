@@ -19,6 +19,14 @@ export async function migrate(){
   await q(fs.readFileSync(path.join(ROOT, 'server/schema.sql'), 'utf8'));
   // a conta principal é sempre administradora e ativa
   await q(`update users set role = 'admin', active = true where lower(email) = lower($1)`, [process.env.OWNER_EMAIL || 'gamerpro0277@gmail.com']);
+  // todo usuário ganha um endereço de autor (/blog/autor/<nome>/)
+  const {rows} = await q('select id, name from users where author_slug is null');
+  for (const u of rows) {
+    const base = String(u.name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 56) || 'autor';
+    let slug = base, n = 1;
+    while ((await q('select 1 from users where author_slug = $1', [slug])).rowCount) slug = `${base}-${++n}`;
+    await q('update users set author_slug = $1 where id = $2', [slug, u.id]);
+  }
 }
 
 // primeiro acesso: cria o admin a partir de ADMIN_EMAIL / ADMIN_PASSWORD (só se ainda não houver usuários)
@@ -49,7 +57,7 @@ export async function seedPosts(){
 
 // Mudança de banco: com MIGRATE_FROM_URL apontando para o banco antigo, copia tudo para o novo
 // (só se o novo ainda não tiver usuários). Depois de conferir, apague MIGRATE_FROM_URL.
-const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'lead_activities', 'audit_log'];
+const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'lead_activities', 'audit_log', 'post_views', 'settings'];
 export async function copyFromOld(){
   const from = process.env.MIGRATE_FROM_URL;
   if (!from) return;
@@ -58,6 +66,7 @@ export async function copyFromOld(){
   const old = new pg.Client({connectionString: clean(from), ssl: sslFor(from)});
   await old.connect();
   const c = await pool.connect();
+  const photos = [];
   try {
     await c.query('begin');
     for (const t of TABLES) {
@@ -66,11 +75,15 @@ export async function copyFromOld(){
       const cols = (await c.query(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1 order by ordinal_position`, [t])).rows.map(r => r.column_name);
       const oldCols = new Set((await old.query(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1`, [t])).rows.map(r => r.column_name));
       const use = cols.filter(x => oldCols.has(x));
+      // users.photo_id aponta para media, que vem depois: grava vazio e preenche no fim
+      const photo = t === 'users' && use.includes('photo_id');
       const {rows} = await old.query(`select ${use.map(x => `"${x}"`).join(', ')} from ${t} order by 1`);
-      for (const r of rows) await c.query(`insert into ${t} (${use.map(x => `"${x}"`).join(', ')}) values (${use.map((x, i) => '$' + (i + 1)).join(', ')})`, use.map(x => t === 'leads' && x === 'status' && r[x] === 'descartado' ? 'perdido' : r[x])); // etapa antiga do CRM
+      for (const r of rows) await c.query(`insert into ${t} (${use.map(x => `"${x}"`).join(', ')}) values (${use.map((x, i) => '$' + (i + 1)).join(', ')})`, use.map(x => t === 'leads' && x === 'status' && r[x] === 'descartado' ? 'perdido' : photo && x === 'photo_id' ? null : r[x])); // etapa antiga do CRM
+      if (photo) photos.push(...rows.filter(r => r.photo_id).map(r => [r.id, r.photo_id]));
       if (use.includes('id')) await c.query(`select setval(pg_get_serial_sequence('${t}', 'id'), greatest((select coalesce(max(id), 0) from ${t}), 1))`);
       console.log(`migração: ${t} ${rows.length} linha(s)`);
     }
+    for (const [id, ph] of photos) await c.query('update users set photo_id = $1 where id = $2', [ph, id]);
     await c.query('commit');
     console.log('Migração concluída. Confira o site e apague MIGRATE_FROM_URL no Render.');
   } catch (e) { await c.query('rollback'); console.error('Migração falhou, nada foi gravado:', e.message); throw e; }

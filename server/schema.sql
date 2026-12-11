@@ -118,3 +118,30 @@ create table if not exists audit_log (
   target     text not null default '',
   created_at timestamptz not null default now()
 );
+
+-- ---------- perfil de autor (dez/2026) ----------
+alter table users add column if not exists author_slug text;
+alter table users add column if not exists job_title   text not null default '';
+alter table users add column if not exists bio         text not null default '';
+alter table users add column if not exists photo_id    int references media(id) on delete set null;
+alter table users add column if not exists linkedin    text not null default '';
+alter table users add column if not exists instagram   text not null default '';
+create unique index if not exists users_author_slug on users(author_slug) where author_slug is not null;
+
+-- cada artigo fica vinculado a quem escreveu
+alter table posts add column if not exists author_id int references users(id) on delete set null;
+
+-- visitas por artigo e por dia (para "mais lidos"); sem dado pessoal
+create table if not exists post_views (
+  post_id int not null references posts(id) on delete cascade,
+  day     date not null,
+  views   int not null default 0,
+  primary key (post_id, day)
+);
+
+-- configurações editáveis no painel (Google Analytics, Search Console)
+create table if not exists settings (
+  key        text primary key,
+  value      text not null default '',
+  updated_at timestamptz not null default now()
+);
