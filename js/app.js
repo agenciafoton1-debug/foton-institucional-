@@ -181,7 +181,7 @@ addEventListener('scroll', onScroll, {passive: true}); onScroll();
 /* ================= Navegação entre páginas ================= */
 // cada página tem seu próprio endereço; marca o item ativo do menu
 document.querySelectorAll('[data-nav]').forEach(a => {
-  const on = a.dataset.nav === page || (page === 'artigo' && a.dataset.nav === 'blog');
+  const on = a.dataset.nav === page || ((page === 'artigo' || page === 'glossario') && a.dataset.nav === 'blog');
   a.classList.toggle('on', on);
   if (on) a.setAttribute('aria-current', 'page');
 });

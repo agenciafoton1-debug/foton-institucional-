@@ -43,8 +43,13 @@ function modal(html, cls = ''){
   return {el: m, close};
 }
 
+// extensões do painel (ex.: admin/glossario.js) registram rotas e itens de menu em window.FOTON_ADMIN_EXT
+const EXT = window.FOTON_ADMIN_EXT || [];
+const CTX = {api, toast, modal, esc, $, $$, slugify, fmtDate, fmtDay, main: () => $('#main'), me: () => ME, guard: fn => { LEAVE_GUARD = fn; }};
+
 // ---------- roteamento ----------
 const routes = [
+  ...EXT.flatMap(x => x.routes.map(([re, fn]) => [re, (...a) => fn(CTX, ...a)])),
   [/^#\/login$/, viewLogin, true],
   [/^#\/?$/, viewDashboard],
   [/^#\/posts$/, viewPosts],
@@ -81,7 +86,7 @@ document.addEventListener('click', e => {
 
 let newLeads = 0;
 function shell(h){
-  const nav = [['#/', 'Início'], ['#/posts', 'Artigos'], ['#/media', 'Mídia'], ['#/leads', 'Contatos'], ...(ME.role === 'admin' ? [['#/users', 'Usuários'], ['#/config', 'Configurações']] : []), ['#/conta', 'Minha conta']];
+  const nav = [['#/', 'Início'], ['#/posts', 'Artigos'], ...EXT.flatMap(x => x.nav || []), ['#/media', 'Mídia'], ['#/leads', 'Contatos'], ...(ME.role === 'admin' ? [['#/users', 'Usuários'], ['#/config', 'Configurações']] : []), ['#/conta', 'Minha conta']];
   const cur = h === '#/' || h === '#' ? '#/' : nav.slice(1).find(([k]) => h.startsWith(k))?.[0];
   app.innerHTML = `<div class="mobile-bar"><button type="button" id="menu-btn" aria-label="Abrir menu">☰</button><img src="/img/logo-foton.png" alt="Fóton"></div>
   <div class="shell">

@@ -1,0 +1,63 @@
+/* Glossário (docs/09-GLOSSARIO.md): índice /glossario/, página de cada termo e a caixa "Termos deste artigo".
+   Usa as variáveis de css/style.css. */
+
+/* ----- índice ----- */
+.glossary{max-width:1120px;margin-inline:auto}
+.gl-head{max-width:780px;margin:0 0 clamp(24px,3vw,36px)}
+.gl-head h1{font-size:clamp(36px,5.4vw,68px);line-height:1.04;letter-spacing:-.045em;margin:0 0 .35em}
+.gl-head .lead{max-width:40em;margin:0}
+.gl-az{display:flex;flex-wrap:wrap;gap:4px;margin:22px 0 0}
+.gl-az a,.gl-az span{display:grid;place-items:center;min-width:36px;height:36px;border-radius:10px;font:600 15px Sora,Inter,sans-serif;text-decoration:none}
+.gl-az a{color:#eef2ff;background:var(--night2);border:1px solid var(--line);transition:border-color .2s,background .2s}
+.gl-az a:hover{border-color:var(--glow);background:rgba(53,104,254,.14)}
+.gl-az a.off{color:#4a557a;background:none}
+.gl-az span{color:#323c60}
+.gl-groups{display:grid;gap:clamp(28px,4vw,44px)}
+.gl-group{display:grid;grid-template-columns:72px minmax(0,1fr);gap:20px;scroll-margin-top:96px;padding-top:clamp(20px,3vw,28px);border-top:1px solid var(--line)}
+.gl-group h2{margin:0;font-size:clamp(34px,4vw,48px);line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gl-group ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px}
+.gl-group li{position:relative;min-width:0}
+.gl-group li a{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:#fff;text-decoration:none}
+.gl-group li a::after{content:"";position:absolute;inset:-8px -10px;border-radius:14px}
+.gl-group li b{font:600 19px/1.25 Sora,Inter,sans-serif;letter-spacing:-.01em;background:linear-gradient(currentColor,currentColor) 0 100%/0 1.5px no-repeat;transition:background-size .3s var(--ease)}
+.gl-group li a span{font-size:14px;color:#8d98bb}
+.gl-group li p{margin:6px 0 0;color:var(--muted);font-size:15.5px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gl-group li:hover b{background-size:100% 1.5px}
+.gl-group li a:focus-visible{outline:none}
+.gl-group li a:focus-visible::after{outline:2px solid var(--glow)}
+.gl-cta{margin-top:clamp(48px,6vw,80px)}
+.gl-link{margin-top:10px}
+
+/* ----- página do termo ----- */
+.gl-term-head h1{margin-bottom:8px}
+.gl-full{margin:0 0 18px;color:#b7c1df;font-size:18px}
+.gl-def{margin:0 0 20px;padding:18px 22px;border-radius:16px;border:1px solid rgba(105,152,255,.28);background:linear-gradient(135deg,rgba(53,104,254,.16),rgba(117,66,243,.08));font-size:clamp(18px,1.6vw,20px);line-height:1.55;color:#eef2ff;max-width:38em}
+.gl-def span{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--brand-ink);margin-bottom:6px}
+.gl-side{position:sticky;top:104px;font-size:14.5px}
+.gl-side b{display:block;font:600 14px Inter,sans-serif;color:#eef2ff;margin-bottom:12px}
+.gl-side ul{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:2px;border-left:1px solid var(--line)}
+.gl-side li a{display:block;padding:6px 0 6px 16px;color:#b7c1df;text-decoration:none;line-height:1.35}
+.gl-side li a:hover{color:#fff}
+.gl-side .link-arrow{font-size:14.5px}
+.gl-alt{font-size:16px!important;color:#b7c1df!important;margin-top:28px!important}
+@media(max-width:960px){
+  .gl-side{position:static;margin:0 0 28px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:var(--night2)}
+  .gl-side ul{display:flex;flex-wrap:wrap;gap:8px;border-left:0}
+  .gl-side li a{padding:8px 14px;border:1px solid var(--line);border-radius:999px}
+}
+
+/* ----- caixa no artigo ----- */
+.gl-inart{margin:36px 0 0;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:var(--night2)}
+.gl-inart b{display:block;font:600 15px Inter,sans-serif;color:#eef2ff;margin-bottom:12px}
+.gl-inart ul{list-style:none;padding:0!important;margin:0 0 10px!important;display:flex;flex-wrap:wrap;gap:8px}
+.gl-inart li{margin:0!important;padding:0!important;font-size:15px!important}
+.gl-inart li a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;color:#dbe3ff!important;text-decoration:none;transition:border-color .2s}
+.gl-inart li a:hover{border-color:var(--glow);color:#fff!important}
+.gl-inart .link-arrow{font-size:15px}
+
+@media(max-width:720px){
+  .gl-group{grid-template-columns:1fr;gap:12px}
+  .gl-group ul{grid-template-columns:1fr;gap:20px}
+  .gl-az a,.gl-az span{min-width:32px;height:34px;font-size:14px}
+  .gl-az span{display:none}
+}

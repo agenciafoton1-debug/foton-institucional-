@@ -5,10 +5,10 @@
 // este script continua servindo para publicar a versão estática (Netlify, Static Site do Render).
 import fs from 'node:fs';
 import path from 'node:path';
-import {ROOT, R, loadFiles, buildSite} from './pages.mjs';
+import {ROOT, R, loadFiles, buildSite, prepTerms} from './pages.mjs';
 
-const {CFG, RAW_POSTS} = loadFiles();
-const files = buildSite({CFG, POSTS: R.prep(RAW_POSTS)});
+const {CFG, RAW_POSTS, RAW_GLOSSARY} = loadFiles();
+const files = buildSite({CFG, POSTS: R.prep(RAW_POSTS), TERMS: prepTerms(RAW_GLOSSARY)});
 for (const [f, s] of files) { const p = path.join(ROOT, f); fs.mkdirSync(path.dirname(p), {recursive: true}); fs.writeFileSync(p, s); }
 const c = files.count;
-console.log(`ok: ${c.pages} páginas, ${c.posts} artigos, 404, sitemap (${c.urls} URLs)`);
+console.log(`ok: ${c.pages} páginas, ${c.posts} artigos, glossário, 404, sitemap (${c.urls} URLs)`);

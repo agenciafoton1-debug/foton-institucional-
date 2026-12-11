@@ -3,6 +3,7 @@
 import sanitizeHtml from 'sanitize-html';
 import {q} from './db.mjs';
 import {R, loadFiles, buildSite} from '../tools/pages.mjs';
+import {publishedGlossary} from './glossary.mjs';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const TZ = 'America/Sao_Paulo';
@@ -79,14 +80,15 @@ export async function rebuild(){
   // mais lidos nos últimos 30 dias (refaz de hora em hora)
   const pop = (await q(`select p.slug, sum(v.views)::int n from post_views v join posts p on p.id = v.post_id where v.day > current_date - 30 and p.status = 'published' and p.published_at <= now() group by p.slug order by n desc limit 5`)).rows;
   const POPULAR = pop.map(r => POSTS.find(p => p.s === r.slug)).filter(Boolean);
-  const files = buildSite({CFG, POSTS, rss: true, AUTHORS: [...authors.values()].filter(Boolean), POPULAR});
+  const GL = await publishedGlossary(authors);
+  const files = buildSite({CFG, POSTS, rss: true, AUTHORS: [...authors.values()].filter(Boolean), POPULAR, TERMS: GL.TERMS});
   // js/posts.js servido do banco: o blog (busca, filtros) e a home continuam usando window.POSTS
   files.set('js/posts.js', `/* Gerado pelo servidor a partir do banco. */\nwindow.POSTS = ${JSON.stringify(POSTS.map(({i, m, iso, ...p}) => p)).replace(/</g, '\\u003c')};\n`);
   const due = await q(`select min(published_at) t from posts where status = 'published' and published_at > now()`);
   nextDue = Math.min(due.rows[0].t ? +due.rows[0].t : Infinity, Date.now() + 3600_000);
   const redirects = new Map((await q(`select r.old_slug, p.slug from slug_redirects r join posts p on p.id = r.post_id where p.status = 'published' and p.published_at <= now()`)).rows.map(r => [r.old_slug, r.slug]));
   const ids = new Map(rows.map(r => [r.slug, r.id]));
-  cache = {files, CFG, POSTS, POPULAR, redirects, ids, authors, at: Date.now()};
+  cache = {files, CFG, POSTS, POPULAR, redirects, glossaryRedirects: GL.redirects, TERMS: GL.TERMS, ids, authors, at: Date.now()};
   return cache;
 }
 
