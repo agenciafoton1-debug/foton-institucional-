@@ -50,7 +50,10 @@ export async function logout(req, res){
   res.json({ok: true});
 }
 
-export const publicUser = u => ({id: u.id, email: u.email, name: u.name, role: u.role});
+// conta principal: sempre administradora, não pode ser excluída, desativada nem rebaixada
+export const OWNER_EMAIL = (process.env.OWNER_EMAIL || 'gamerpro0277@gmail.com').trim().toLowerCase();
+export const isOwner = u => !!u && String(u.email).toLowerCase() === OWNER_EMAIL;
+export const publicUser = u => ({id: u.id, email: u.email, name: u.name, role: u.role, owner: isOwner(u)});
 
 // carrega o usuário da sessão em req.user
 export async function session(req, res, next){

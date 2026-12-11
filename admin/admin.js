@@ -159,11 +159,18 @@ async function viewPosts(){
     $('#pl').innerHTML = list.length ? list.map(p => `<a class="row" href="#/posts/${p.id}">
       ${p.cover_url ? `<img class="thumb" src="${esc(p.cover_url)}" alt="">` : '<span class="thumb"></span>'}
       <div style="min-width:0"><div class="t">${esc(p.title)}</div><div class="m">${esc(p.category || 'Sem categoria')} · /blog/${esc(p.slug)}/</div></div>
-      <div class="r"><span class="badge ${p.state}">${STATE[p.state]}</span><span class="m">${p.state === 'rascunho' ? 'editado ' + fmtDay(p.updated_at) : fmtDay(p.published_at)}</span></div></a>`).join('')
+      <div class="r"><span class="badge ${p.state}">${STATE[p.state]}</span><span class="m">${p.state === 'rascunho' ? 'editado ' + fmtDay(p.updated_at) : fmtDay(p.published_at)}</span><button class="btn danger sm" type="button" data-pdel="${p.id}" aria-label="Excluir ${esc(p.title)}">Excluir</button></div></a>`).join('')
       : '<div class="empty">Nenhum artigo aqui.</div>';
   };
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; sessionStorage.setItem('posts-tab', tab); $$('#tabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
   $('#ps').oninput = e => { term = e.target.value; draw(); };
+  $('#pl').addEventListener('click', async e => {
+    const b = e.target.closest('[data-pdel]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = posts.find(x => x.id == b.dataset.pdel);
+    if (!confirm(`Excluir "${p.title}"? Isso não pode ser desfeito.${p.state === 'publicado' ? ' O endereço do artigo vai deixar de funcionar.' : ''}`)) return;
+    try { await api('/admin/posts/' + p.id, {method: 'DELETE'}); posts.splice(posts.indexOf(p), 1); toast('Artigo excluído.'); draw(); } catch (err) { toast(err.message, true); }
+  });
   draw();
 }
 
@@ -686,17 +693,17 @@ async function viewLead(id){
 async function viewUsers(){
   const {users} = await api('/admin/users');
   main().innerHTML = `<div class="topbar"><h1>Usuários</h1><button class="btn" type="button" id="u-new">+ Novo usuário</button></div>
-  <p class="muted">Editores criam, editam e publicam artigos e veem os contatos. Administradores também gerenciam usuários e podem excluir contatos.</p>
-  <div class="list" id="ul">${users.map(u => `<div class="row lead-row"><div><div class="t">${esc(u.name)} ${u.id === ME.id ? '<span class="badge">você</span>' : ''}</div><div class="m">${esc(u.email)} · ${u.role === 'admin' ? 'Administrador' : 'Editor'} · ${u.last_login_at ? 'último acesso ' + fmtDate(u.last_login_at) : 'nunca entrou'}</div></div>
-    <div class="r" style="flex-direction:row">${u.active ? '' : '<span class="badge descartado">Desativado</span>'}${u.id === ME.id ? '' : `<button class="btn ghost sm" type="button" data-edit="${u.id}">Editar</button>`}</div></div>`).join('')}</div>`;
+  <p class="muted">Editores criam, editam e publicam artigos e veem os contatos. Administradores também gerenciam usuários e podem excluir contatos. A conta principal é sempre administradora e não pode ser excluída nem desativada.</p>
+  <div class="list" id="ul">${users.map(u => `<div class="row lead-row"><div><div class="t">${esc(u.name)} ${u.owner ? '<span class="badge publicado">Conta principal</span>' : ''} ${u.id === ME.id ? '<span class="badge">você</span>' : ''}</div><div class="m">${esc(u.email)} · ${u.role === 'admin' ? 'Administrador' : 'Editor'} · ${u.last_login_at ? 'último acesso ' + fmtDate(u.last_login_at) : 'nunca entrou'}</div></div>
+    <div class="r" style="flex-direction:row">${u.active ? '' : '<span class="badge descartado">Desativado</span>'}${u.id === ME.id ? '' : `<button class="btn ghost sm" type="button" data-edit="${u.id}">Editar</button>`}${u.id === ME.id || u.owner ? '' : `<button class="btn danger sm" type="button" data-del="${u.id}">Excluir</button>`}</div></div>`).join('')}</div>`;
   const form = u => {
     const m = modal(`<div class="head"><h2>${u ? 'Editar usuário' : 'Novo usuário'}</h2><button class="btn ghost sm" type="button" data-close>Fechar</button></div>
       <form id="uf">
       <div class="field"><label for="uf-n">Nome</label><input type="text" id="uf-n" required value="${esc(u?.name || '')}"></div>
       <div class="field"><label for="uf-e">E-mail</label><input type="email" id="uf-e" required value="${esc(u?.email || '')}" ${u ? 'disabled' : ''}></div>
-      <div class="field"><label for="uf-r">Nível</label><select id="uf-r"><option value="editor">Editor</option><option value="admin"${u?.role === 'admin' ? ' selected' : ''}>Administrador</option></select></div>
+      <div class="field"><label for="uf-r">Nível</label><select id="uf-r" ${u?.owner ? 'disabled' : ''}><option value="editor">Editor</option><option value="admin"${u?.role === 'admin' ? ' selected' : ''}>Administrador</option></select></div>
       <div class="field"><label for="uf-p">${u ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial'}</label><input type="text" id="uf-p" autocomplete="new-password" minlength="8" ${u ? '' : 'required'} placeholder="mínimo 8 caracteres"></div>
-      ${u ? `<div class="field"><label><input type="checkbox" id="uf-a" ${u.active ? 'checked' : ''}> Acesso ativo</label></div>` : ''}
+      ${u && !u.owner ? `<div class="field"><label><input type="checkbox" id="uf-a" ${u.active ? 'checked' : ''}> Acesso ativo</label></div>` : ''}
       <p class="err" id="uf-err"></p>
       <button class="btn">Salvar</button></form>`);
     $('#uf', m.el).onsubmit = async e => {
@@ -704,14 +711,20 @@ async function viewUsers(){
       const body = {name: $('#uf-n', m.el).value, role: $('#uf-r', m.el).value};
       if ($('#uf-p', m.el).value) body.password = $('#uf-p', m.el).value;
       try {
-        if (u) await api('/admin/users/' + u.id, {method: 'PATCH', body: {...body, active: $('#uf-a', m.el).checked}});
+        if (u) await api('/admin/users/' + u.id, {method: 'PATCH', body: {...body, ...($('#uf-a', m.el) ? {active: $('#uf-a', m.el).checked} : {})}});
         else await api('/admin/users', {method: 'POST', body: {...body, email: $('#uf-e', m.el).value}});
         m.close(); toast('Usuário salvo.'); viewUsers();
       } catch (err) { $('#uf-err', m.el).textContent = err.message; }
     };
   };
   $('#u-new').onclick = () => form(null);
-  $('#ul').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) form(users.find(u => u.id == b.dataset.edit)); };
+  $('#ul').onclick = async e => {
+    const b = e.target.closest('[data-edit]'); if (b) return form(users.find(u => u.id == b.dataset.edit));
+    const d = e.target.closest('[data-del]'); if (!d) return;
+    const u = users.find(x => x.id == d.dataset.del);
+    if (!confirm(`Excluir o usuário ${u.name} (${u.email})? Ele perde o acesso na hora e isso não pode ser desfeito. Os artigos e contatos continuam no painel.`)) return;
+    try { await api('/admin/users/' + u.id, {method: 'DELETE'}); toast('Usuário excluído.'); viewUsers(); } catch (err) { toast(err.message, true); }
+  };
 }
 
 // ---------- minha conta ----------
@@ -720,7 +733,7 @@ function viewAccount(){
   ${/\.provisorio$/.test(ME.email) ? '<div class="card" style="max-width:460px;margin-bottom:16px;border-color:#5a4520">Este é um login provisório. Troque o e-mail e a senha abaixo pelos seus.</div>' : ''}
   <div class="card" style="max-width:460px;margin-bottom:16px"><form id="af"><h2>Nome e e-mail de login</h2>
     <div class="field"><label for="af-n">Nome</label><input type="text" id="af-n" required value="${esc(ME.name)}"></div>
-    <div class="field"><label for="af-e">E-mail de login</label><input type="email" id="af-e" required value="${esc(ME.email)}"></div>
+    <div class="field"><label for="af-e">E-mail de login</label><input type="email" id="af-e" required value="${esc(ME.email)}" ${ME.owner ? 'readonly title="O e-mail da conta principal é fixo."' : ''}></div>
     <div class="field"><label for="af-c">Senha atual (para confirmar)</label><input type="password" id="af-c" autocomplete="current-password" required></div>
     <p class="err" id="af-err"></p><button class="btn">Salvar</button></form></div>
   <div class="card" style="max-width:460px">

@@ -17,6 +17,8 @@ export const one = async (text, params) => (await pool.query(text, params)).rows
 
 export async function migrate(){
   await q(fs.readFileSync(path.join(ROOT, 'server/schema.sql'), 'utf8'));
+  // a conta principal é sempre administradora e ativa
+  await q(`update users set role = 'admin', active = true where lower(email) = lower($1)`, [process.env.OWNER_EMAIL || 'gamerpro0277@gmail.com']);
 }
 
 // primeiro acesso: cria o admin a partir de ADMIN_EMAIL / ADMIN_PASSWORD (só se ainda não houver usuários)

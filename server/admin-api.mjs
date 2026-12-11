@@ -4,7 +4,7 @@ import multer from 'multer';
 import sharp from 'sharp';
 import bcrypt from 'bcryptjs';
 import {q, one, pool} from './db.mjs';
-import {requireUser, requireAdmin, publicUser, hashPassword, killSessions, changePassword} from './auth.mjs';
+import {requireUser, requireAdmin, publicUser, hashPassword, killSessions, changePassword, isOwner} from './auth.mjs';
 import {cleanHtml, invalidate, mediaUrl, previewHtml, site, toPost} from './content.mjs';
 import {listLeads, updateLead, deleteLead, exportLeads, getLeadFull, createLeadManual, addLeadActivity, deleteActivity, crmSummary} from './leads.mjs';
 import {R, buildSite} from '../tools/pages.mjs';
@@ -23,6 +23,7 @@ api.post('/me/profile', wrap(async (req, res) => {
   const name = clip(req.body.name, 80), email = clip(req.body.email, 200).toLowerCase();
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({error: 'Preencha nome e um e-mail válido.'});
   if (!(await bcrypt.compare(String(req.body.current || ''), req.user.password_hash))) return res.status(400).json({error: 'Senha atual incorreta.'});
+  if (isOwner(req.user) && email !== req.user.email.toLowerCase()) return res.status(400).json({error: 'O e-mail da conta principal é fixo e não pode ser trocado.'});
   if (await one('select 1 from users where email = $1 and id <> $2', [email, req.user.id])) return res.status(409).json({error: 'Esse e-mail já é de outro usuário.'});
   const u = await one('update users set name = $1, email = $2 where id = $3 returning *', [name, email, req.user.id]);
   await log(req, 'user.profile', email);
@@ -197,7 +198,7 @@ api.delete('/leads/:id', requireAdmin, wrap(deleteLead));
 
 // ---------- usuários (só admin) ----------
 api.get('/users', requireAdmin, wrap(async (req, res) => {
-  res.json({users: (await q('select id, email, name, role, active, created_at, last_login_at from users order by id')).rows});
+  res.json({users: (await q('select id, email, name, role, active, created_at, last_login_at from users order by id')).rows.map(u => ({...u, owner: isOwner(u)}))});
 }));
 api.post('/users', requireAdmin, wrap(async (req, res) => {
   const email = clip(req.body.email, 200).toLowerCase(), name = clip(req.body.name, 80), role = req.body.role === 'admin' ? 'admin' : 'editor', pass = String(req.body.password || '');
@@ -211,6 +212,12 @@ api.post('/users', requireAdmin, wrap(async (req, res) => {
 api.patch('/users/:id', requireAdmin, wrap(async (req, res) => {
   const id = Number(req.params.id), b = req.body || {};
   if (id === req.user.id && (b.active === false || b.role === 'editor')) return res.status(400).json({error: 'Você não pode tirar o próprio acesso de administrador.'});
+  const target = await one('select * from users where id = $1', [id]);
+  if (!target) return res.status(404).json({error: 'Usuário não encontrado.'});
+  if (isOwner(target)) {
+    if (b.active === false || b.role === 'editor') return res.status(403).json({error: 'A conta principal é sempre administradora e não pode ser desativada.'});
+    if (b.password && !isOwner(req.user)) return res.status(403).json({error: 'Só a própria conta principal pode trocar a senha dela.'});
+  }
   if (b.password != null && String(b.password).length < 8) return res.status(400).json({error: 'A senha precisa de pelo menos 8 caracteres.'});
   const u = await one(`update users set name = coalesce($1, name), role = coalesce($2, role), active = coalesce($3, active), password_hash = coalesce($4, password_hash) where id = $5 returning id, email, name, role, active`,
     [b.name ? clip(b.name, 80) : null, ['admin', 'editor'].includes(b.role) ? b.role : null, typeof b.active === 'boolean' ? b.active : null, b.password ? await hashPassword(String(b.password)) : null, id]);
@@ -218,6 +225,17 @@ api.patch('/users/:id', requireAdmin, wrap(async (req, res) => {
   if (b.active === false || b.password) await killSessions(id);
   await log(req, 'user.update', u.email);
   res.json({user: u});
+}));
+
+api.delete('/users/:id', requireAdmin, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user.id) return res.status(400).json({error: 'Você não pode excluir a sua própria conta.'});
+  const target = await one('select * from users where id = $1', [id]);
+  if (!target) return res.status(404).json({error: 'Usuário não encontrado.'});
+  if (isOwner(target)) return res.status(403).json({error: 'A conta principal não pode ser excluída.'});
+  await q('delete from users where id = $1', [id]);
+  await log(req, 'user.delete', target.email);
+  res.json({ok: true});
 }));
 
 api.get('/audit', requireAdmin, wrap(async (req, res) => {
