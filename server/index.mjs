@@ -71,14 +71,19 @@ app.use('/api/admin', (req, res, next) => { res.set('Cache-Control', 'no-store')
 app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada.'}));
 
 // ---------- imagens do banco ----------
-app.get('/media/:id{/:name}', wrap(async (req, res) => {
+// imagem só é pública quando aparece num artigo publicado; as demais (rascunhos, agendados, biblioteca) só com login
+const usedByPublished = id => one(`select 1 from posts where status = 'published' and published_at <= now() and (cover_id = $1 or body_html like $2) limit 1`, [id, `%/media/${id}/%`]);
+app.get('/media/:id{/:name}', wrap(session), wrap(async (req, res) => {
   const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.status(404).end();
+  if (!Number.isInteger(id) || id < 1) return res.status(404).end();
+  const pub = !!(await usedByPublished(id));
+  if (!pub && !req.user) return res.status(404).end();
   const etag = `"m${id}"`;
+  res.set({'Cache-Control': pub ? 'public, max-age=86400' : 'private, no-store', ETag: etag});
   if (req.get('if-none-match') === etag) return res.status(304).end();
   const m = await one('select mime, data from media where id = $1', [id]);
   if (!m) return res.status(404).end();
-  res.set({'Content-Type': m.mime, 'Cache-Control': 'public, max-age=31536000, immutable', ETag: etag}).send(m.data);
+  res.type(m.mime).send(m.data);
 }));
 
 // ---------- painel ----------
