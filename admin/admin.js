@@ -14,7 +14,7 @@ async function api(path, opts = {}){
   const res = await fetch('/api' + path, o);
   let data = {};
   try { data = await res.json(); } catch {}
-  if (res.status === 401 && !path.startsWith('/auth')) { ME = null; location.hash = '#/login'; throw new Error(data.error || 'Faça login.'); }
+  if (res.status === 401 && !path.startsWith('/auth')) { ME = null; if (location.hash && location.hash !== '#/login') sessionStorage.setItem('after-login', location.hash); location.hash = '#/login'; throw new Error(data.error || 'Faça login.'); }
   if (!res.ok) { const e = new Error(data.error || 'Algo deu errado. Tente de novo.'); e.status = res.status; e.data = data; throw e; }
   return data;
 }
@@ -121,7 +121,7 @@ function viewLogin(){
     const b = $('#lf button'); b.disabled = true; $('#lerr').textContent = '';
     try {
       ME = (await api('/auth/login', {method: 'POST', body: {email: $('#le').value, password: $('#lp').value}})).user;
-      location.hash = '#/';
+      location.hash = sessionStorage.getItem('after-login') || '#/'; sessionStorage.removeItem('after-login');
     } catch (err) { $('#lerr').textContent = err.message; b.disabled = false; }
   };
 }
@@ -636,7 +636,13 @@ async function viewLeads(){
     <a class="btn ghost" href="/api/admin/leads.csv">Planilha (CSV)</a><button class="btn" type="button" id="l-new">+ Novo contato</button></div>
   <div class="filters"><input type="search" id="ls" placeholder="Buscar nome, e-mail, telefone ou anotação">
     <div class="tabs" id="lf"><button type="button" data-f="" aria-pressed="true">Todos</button><button type="button" data-f="hoje">Para hoje e atrasados</button><button type="button" data-f="eu">Meus</button></div></div>
+  <p class="small muted notify" id="nt"></p>
   <div id="crm"></div>`;
+  api('/admin/notify').then(n => {
+    $('#nt').innerHTML = n.ready ? `Aviso por e-mail de contato novo: ligado para ${n.to.map(esc).join(', ')}.${ME.role === 'admin' ? ' <button type="button" class="linkbtn" id="nt-t">Enviar teste</button>' : ''}`
+      : 'Aviso por e-mail de contato novo: desligado (falta configurar o envio no servidor).';
+    $('#nt-t')?.addEventListener('click', async e => { e.target.disabled = true; try { const r = await api('/admin/notify/test', {method: 'POST'}); toast('Teste enviado para ' + r.to.join(', ') + '.'); } catch (err) { toast(err.message, true); } e.target.disabled = false; });
+  }).catch(() => {});
   const load = async () => {
     const qs = new URLSearchParams(); if (term) qs.set('q', term); if (filter === 'hoje') qs.set('due', 'hoje'); if (filter === 'eu') qs.set('owner', 'eu');
     leads = (await api('/admin/leads?' + qs)).leads; draw();

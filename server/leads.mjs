@@ -1,26 +1,49 @@
 // Formulário de contato: valida, barra robôs, salva no banco e avisa por e-mail (se configurado).
 import crypto from 'node:crypto';
-import nodemailer from 'nodemailer';
+import {sendMail, recipients, mailReady} from './mail.mjs';
 import {q, one} from './db.mjs';
 import {rateLimit} from './auth.mjs';
 
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// SMTP_URL ex.: smtps://usuario:senha@smtp.gmail.com:465 ; LEAD_NOTIFY_TO: quem recebe o aviso
-const mailer = process.env.SMTP_URL ? nodemailer.createTransport(process.env.SMTP_URL) : null;
-async function notify(lead){
-  if (!mailer || !process.env.LEAD_NOTIFY_TO) return;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const waNum = p => { let n = String(p || '').replace(/\D/g, ''); if (n.length >= 10 && n.length <= 11) n = '55' + n; return n.length >= 12 ? n : ''; };
+
+// e-mail de aviso de contato novo (para todos de LEAD_NOTIFY_TO)
+export function leadEmail(lead){
   const site = (process.env.SITE_URL || '').replace(/\/$/, '');
-  await mailer.sendMail({
-    from: process.env.MAIL_FROM || process.env.LEAD_NOTIFY_TO,
-    to: process.env.LEAD_NOTIFY_TO,
-    replyTo: lead.email,
-    subject: `Novo contato pelo site: ${lead.name}${lead.subject ? ' · ' + lead.subject : ''}`,
-    text: `Nome: ${lead.name}\nE-mail: ${lead.email}\nWhatsApp: ${lead.phone || '-'}\nAssunto: ${lead.subject || '-'}\nPágina: ${lead.page || '-'}\n\n${lead.message}\n\nVer no painel: ${site}/admin/#/leads/${lead.id}`,
-    html: `<p><b>Nome:</b> ${esc(lead.name)}<br><b>E-mail:</b> ${esc(lead.email)}<br><b>WhatsApp:</b> ${esc(lead.phone || '-')}<br><b>Assunto:</b> ${esc(lead.subject || '-')}</p><p style="white-space:pre-wrap">${esc(lead.message)}</p><p><a href="${site}/admin/#/leads/${lead.id}">Ver no painel</a></p>`,
-  });
+  const ficha = `${site}/admin/#/leads/${lead.id}`, wa = waNum(lead.phone), first = String(lead.name).split(' ')[0];
+  const waLink = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(`Olá, ${first}! Aqui é da Fóton Publicidade, recebemos sua mensagem pelo site.`)}` : '';
+  const when = new Date().toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'});
+  const rows = [['Nome', escH(lead.name)], ['WhatsApp', lead.phone ? escH(lead.phone) : '<span style="color:#8a93ad">não informou</span>'], ['E-mail', `<a href="mailto:${escH(lead.email)}" style="color:#3568fe">${escH(lead.email)}</a>`], ['Assunto', escH(lead.subject || '-')], ['Plano', escH(lead.plan || '-')], ['Recebido', when], ['Página', escH(lead.page || '-')]];
+  const btn = (href, label, bg) => `<a href="${href}" style="display:inline-block;background:${bg};color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:10px;margin:0 8px 8px 0">${label}</a>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f2f4fa;font-family:Arial,Helvetica,sans-serif;color:#141a36">
+<div style="max-width:560px;margin:0 auto;padding:24px 14px">
+<div style="background:#050817;border-radius:14px 14px 0 0;padding:18px 22px"><span style="color:#fff;font-weight:700;font-size:18px">Fóton</span> <span style="color:#a3aec9;font-size:13px">· novo contato pelo site</span></div>
+<div style="background:#fff;border-radius:0 0 14px 14px;padding:22px;border:1px solid #e3e7f2;border-top:0">
+<h1 style="margin:0 0 6px;font-size:20px">${escH(lead.name)} quer falar com a Fóton</h1>
+<p style="margin:0 0 16px;color:#5b6483">Responda rápido: quem chama primeiro costuma fechar.</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:14px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5b6483;width:90px;vertical-align:top">${k}</td><td style="padding:6px 0">${v}</td></tr>`).join('')}</table>
+<div style="white-space:pre-wrap;background:#f6f7fb;border:1px solid #e3e7f2;border-radius:10px;padding:12px 14px;font-size:14px;margin-bottom:18px">${escH(lead.message)}</div>
+${waLink ? btn(waLink, 'Responder no WhatsApp', '#1fa855') : ''}${btn(ficha, 'Abrir ficha no CRM', '#3568fe')}
+<p style="margin:14px 0 0;font-size:12px;color:#8a93ad">Ao responder este e-mail, a resposta vai direto para ${escH(lead.email)}. Registre a conversa na ficha para todos verem.</p>
+</div></div></body></html>`;
+  const text = `Novo contato pelo site\n\nNome: ${lead.name}\nWhatsApp: ${lead.phone || '-'}\nE-mail: ${lead.email}\nAssunto: ${lead.subject || '-'}\nPlano: ${lead.plan || '-'}\nRecebido: ${when}\n\n${lead.message}\n\n${waLink ? 'Responder no WhatsApp: ' + waLink + '\n' : ''}Abrir ficha no CRM: ${ficha}`;
+  return {subject: `Novo contato: ${lead.name}${lead.subject ? ' · ' + lead.subject : ''}`, text, html, replyTo: lead.email};
+}
+
+// avisa a equipe e deixa registrado na ficha se o aviso saiu ou falhou
+async function notify(lead){
+  if (!mailReady()) return;
+  const to = recipients();
+  try {
+    await sendMail({to, ...leadEmail(lead)});
+    await q(`insert into lead_activities (lead_id, kind, body) values ($1, 'sistema', $2)`, [lead.id, `Aviso por e-mail enviado para ${to.join(', ')}`]);
+  } catch (e) {
+    console.error('Aviso de lead por e-mail falhou:', e.message);
+    await q(`insert into lead_activities (lead_id, kind, body) values ($1, 'sistema', $2)`, [lead.id, 'Aviso por e-mail falhou: ' + e.message.slice(0, 200)]).catch(() => {});
+  }
 }
 
 export async function createLead(req, res){
@@ -37,7 +60,7 @@ export async function createLead(req, res){
   const plan = (lead.subject.match(/^Plano (.+)$/) || [])[1] || '';
   const row = await one(`insert into leads (name, email, phone, subject, message, page, ip_hash, user_agent, plan, source) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'site') returning id`,
     [lead.name, lead.email, lead.phone, lead.subject, lead.message, lead.page, ipHash, clip(req.get('user-agent'), 300), plan]);
-  notify({...lead, id: row.id}).catch(e => console.error('Aviso de lead por e-mail falhou:', e.message));
+  notify({...lead, plan, id: row.id}).catch(e => console.error('Aviso de lead:', e.message));
   res.status(201).json({ok: true});
 }
 

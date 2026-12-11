@@ -6,7 +6,8 @@ import bcrypt from 'bcryptjs';
 import {q, one, pool} from './db.mjs';
 import {requireUser, requireAdmin, publicUser, hashPassword, killSessions, changePassword, isOwner} from './auth.mjs';
 import {cleanHtml, invalidate, mediaUrl, previewHtml, site, toPost, loadAuthors} from './content.mjs';
-import {listLeads, updateLead, deleteLead, exportLeads, getLeadFull, createLeadManual, addLeadActivity, deleteActivity, crmSummary} from './leads.mjs';
+import {sendMail, recipients, provider, mailReady} from './mail.mjs';
+import {leadEmail, listLeads, updateLead, deleteLead, exportLeads, getLeadFull, createLeadManual, addLeadActivity, deleteActivity, crmSummary} from './leads.mjs';
 import {R, buildSite} from '../tools/pages.mjs';
 
 export const api = express.Router();
@@ -229,6 +230,14 @@ api.delete('/media/:id', wrap(async (req, res) => {
 api.get('/leads', wrap(listLeads));
 api.post('/leads', wrap(createLeadManual));
 api.get('/leads.csv', wrap(exportLeads));
+// avisos por e-mail de contato novo: situação e teste
+api.get('/notify', (req, res) => res.json({ready: mailReady(), provider: provider(), from: process.env.MAIL_FROM || '', to: recipients()}));
+api.post('/notify/test', requireAdmin, wrap(async (req, res) => {
+  if (!mailReady()) return res.status(400).json({error: 'O aviso por e-mail ainda não está configurado no servidor.'});
+  const demo = {id: 0, name: 'Contato de teste', email: req.user.email, phone: '34999990000', subject: 'Plano Crescimento', plan: 'Crescimento', page: '/contato/', message: 'Este é um aviso de teste enviado pelo painel. Se chegou, os avisos de contato novo estão funcionando.'};
+  try { await sendMail({to: recipients(), ...leadEmail(demo), subject: '[Teste] ' + leadEmail(demo).subject}); } catch (e) { return res.status(502).json({error: 'Não foi possível enviar: ' + e.message}); }
+  res.json({ok: true, to: recipients()});
+}));
 api.get('/leads/team', wrap(async (req, res) => res.json({users: (await q('select id, name from users where active order by name')).rows})));
 api.get('/leads/:id', wrap(getLeadFull));
 api.post('/leads/:id/activities', wrap(addLeadActivity));
