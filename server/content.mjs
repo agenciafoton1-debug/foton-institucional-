@@ -45,11 +45,13 @@ const SELECT = `select p.*, m.filename cover_filename from posts p left join med
 
 // HTML que pode entrar no corpo de um artigo
 export const cleanHtml = html => sanitizeHtml(html || '', {
-  allowedTags: ['p', 'br', 'h2', 'h3', 'h4', 'b', 'strong', 'i', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'aside', 'figure', 'figcaption', 'img', 'hr', 'code', 'pre', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary'],
-  allowedAttributes: {a: ['href', 'target', 'rel'], img: ['src', 'alt', 'width', 'height', 'loading'], aside: ['class'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan']},
-  allowedClasses: {aside: ['tip']},
+  allowedTags: ['p', 'br', 'h2', 'h3', 'h4', 'b', 'strong', 'i', 'em', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote', 'aside', 'figure', 'figcaption', 'img', 'hr', 'code', 'pre', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary', 'iframe'],
+  allowedAttributes: {a: ['href', 'target', 'rel'], iframe: ['src', 'title', 'loading', 'allow', 'allowfullscreen'], figure: ['class'], img: ['src', 'alt', 'width', 'height', 'loading'], aside: ['class'], th: ['colspan', 'rowspan'], td: ['colspan', 'rowspan']},
+  allowedClasses: {aside: ['tip'], figure: ['video']},
+  // vídeo só do YouTube (versão sem cookies)
+  allowedIframeHostnames: ['www.youtube-nocookie.com', 'www.youtube.com'],
+  allowedSchemesByTag: {img: ['http', 'https'], iframe: ['https']},
   allowedSchemes: ['http', 'https', 'mailto', 'tel'],
-  allowedSchemesByTag: {img: ['http', 'https']},
   allowProtocolRelative: false,
   transformTags: {
     // link para fora do site abre em outra aba

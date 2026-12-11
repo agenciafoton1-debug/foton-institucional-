@@ -113,7 +113,7 @@ app.get(/^\/admin$/, (req, res) => res.redirect(301, '/admin/'));
 app.use('/admin', (req, res, next) => {
   res.set('Cache-Control', 'no-cache');
   res.set('X-Robots-Tag', 'noindex, nofollow');
-  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
+  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self' https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'");
   next();
 }, express.static(path.join(ROOT, 'admin'), {index: 'index.html'}));
 

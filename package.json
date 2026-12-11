@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node server/index.mjs",
     "build": "node tools/build.mjs",
-    "migrate": "node server/migrate.mjs"
+    "migrate": "node server/migrate.mjs",
+    "build:editor": "esbuild tools/editor/foton-editor.mjs --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=admin/vendor/foton-editor.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -19,5 +20,15 @@
     "pg": "^8.23.1",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-bubble-menu": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extensions": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/suggestion": "^3.35.2",
+    "esbuild": "^0.28.2"
   }
 }

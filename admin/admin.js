@@ -70,6 +70,7 @@ async function route(){
     const m = h.match(re);
     if (!m) continue;
     LEAVE_GUARD = null;
+    if (ED) { ED.destroy(); ED = null; document.body.classList.remove('focus-mode', 'kb-open'); }
     if (bare) return fn(...m.slice(1));
     shell(h);
     try { await fn(...m.slice(1)); } catch (e) { $('.main').innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
@@ -208,49 +209,89 @@ function cleanPaste(html){
   return doc.body.innerHTML;
 }
 
-async function viewEditor(id){
-  const isNew = id === 'new';
-  const [{categories}, data, {authors}] = await Promise.all([api('/admin/categories'), isNew ? {post: null} : api('/admin/posts/' + id), api('/admin/authors')]);
-  let p = data.post || {title: '', slug: '', excerpt: '', category: '', body_html: '', cover_id: null, cover_url: '', cover_alt: '', seo_title: '', seo_desc: '', author: '', author_id: ME.id, status: 'draft', published_at: null, state: 'rascunho'};
-  let slugTouched = !isNew, dirty = false, mode = 'visual';
-  const backupKey = 'foton-rascunho-' + id;
-  const backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+// ---------- editor de artigos (motor TipTap em admin/vendor/foton-editor.js) ----------
+let ED = null; // editor aberto (destruído ao trocar de tela)
+let LINKS = null; // artigos e termos do glossário para a busca de links internos
+async function linkTargets(){
+  if (!LINKS) {
+    const [a, g] = await Promise.all([api('/admin/posts').catch(() => ({posts: []})), api('/admin/glossario').catch(() => ({terms: []}))]);
+    LINKS = [...(a.posts || []).filter(x => x.state === 'publicado').map(x => ({title: x.title, url: `/blog/${x.slug}/`, kind: 'Artigo'})),
+      ...(g.terms || []).filter(x => x.status === 'published').map(x => ({title: 'Glossário: ' + x.term, url: `/glossario/${x.slug}/`, kind: 'Glossário'}))];
+  }
+  return LINKS;
+}
+const foldText = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+async function searchLinks(q){
+  const k = foldText(q).split(/\s+/).filter(Boolean);
+  return (await linkTargets()).filter(x => k.every(w => foldText(x.title + ' ' + x.url).includes(w)));
+}
+// pergunta curta em janela do painel (no lugar do prompt() do navegador, que no celular é ruim)
+function askText(question, value = ''){
+  return new Promise(done => {
+    const m = modal(`<form class="ask"><label for="ask-i">${esc(question)}</label><input type="text" id="ask-i" value="${esc(value)}" autocomplete="off"><div class="actions"><button class="btn ghost" type="button" data-close>Cancelar</button><button class="btn" type="submit">OK</button></div></form>`, 'narrow');
+    let ok = false;
+    const obs = new MutationObserver(() => { if (!m.el.isConnected) { obs.disconnect(); if (!ok) done(null); } });
+    obs.observe(document.body, {childList: true});
+    $('form', m.el).onsubmit = e => { e.preventDefault(); ok = true; const v = $('#ask-i', m.el).value; m.close(); done(v); };
+    setTimeout(() => $('#ask-i', m.el).focus(), 30);
+  });
+}
 
-  main().innerHTML = `<div class="topbar"><h1>${isNew ? 'Novo artigo' : 'Editar artigo'}</h1>
+// checklist de SEO do artigo (a palavra-chave principal fica salva no artigo)
+function seoChecks(d){
+  const kw = foldText(d.kw).trim(), has = t => kw && foldText(t).includes(kw);
+  const firstP = (d.html.match(/<p[^>]*>([\s\S]*?)<\/p>/) || [, ''])[1].replace(/<[^>]+>/g, '');
+  const h2 = [...d.html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<[^>]+>/g, ''));
+  const links = [...d.html.matchAll(/href="([^"]*)"/g)].map(m => m[1]);
+  const internal = links.filter(u => /^\/(blog|glossario|servicos|planos|contato|sobre)\b/.test(u) || u.includes(location.host)).length;
+  const imgs = [...d.html.matchAll(/<img[^>]*>/g)].map(m => m[0]);
+  const noAlt = imgs.filter(i => !/alt="[^"]+"/.test(i)).length;
+  const title = d.seoTitle || d.title, desc = d.seoDesc || d.excerpt;
+  const list = [];
+  const add = (ok, text, warn) => list.push({ok: ok === true ? 'ok' : ok === 'warn' ? 'warn' : 'bad', text, warn});
+  if (!kw) list.push({ok: 'info', text: 'Defina a palavra-chave principal para ver as dicas abaixo.'});
+  else {
+    add(has(title), 'Palavra-chave no título');
+    add(has(firstP), 'Palavra-chave no primeiro parágrafo');
+    add(has(d.slug.replace(/-/g, ' ')) || has(d.slug), 'Palavra-chave no endereço');
+    add(has(desc), 'Palavra-chave na descrição do Google');
+    add(h2.some(has) ? true : 'warn', 'Palavra-chave em algum subtítulo (H2)');
+  }
+  add(d.words >= 900 ? true : d.words >= 500 ? 'warn' : false, `Tamanho do texto: ${d.words} palavras (bom a partir de 900)`);
+  add(h2.length >= 2 ? true : 'warn', `${h2.length} subtítulo${h2.length === 1 ? '' : 's'} H2 (ideal: um a cada 250 a 300 palavras)`);
+  add(internal >= 2 ? true : internal === 1 ? 'warn' : false, `${internal} link${internal === 1 ? '' : 's'} para outras páginas do site (ideal: 2 ou mais)`);
+  if (imgs.length) add(!noAlt, noAlt ? `${noAlt} imagem(ns) sem descrição` : 'Todas as imagens têm descrição');
+  add(title.length >= 30 && title.length <= 60 ? true : title ? 'warn' : false, `Título no Google com ${title.length} caracteres (ideal: 30 a 60)`);
+  add(desc.length >= 120 && desc.length <= 160 ? true : desc ? 'warn' : false, `Descrição com ${desc.length} caracteres (ideal: 120 a 160)`);
+  return list;
+}
+
+async function viewEditor(id){
+  let isNew = id === 'new';
+  const [{categories}, data, {authors}] = await Promise.all([api('/admin/categories'), isNew ? {post: null} : api('/admin/posts/' + id), api('/admin/authors')]);
+  let p = data.post || {title: '', slug: '', excerpt: '', category: '', body_html: '', cover_id: null, cover_url: '', cover_alt: '', seo_title: '', seo_desc: '', seo_kw: '', author: '', author_id: ME.id, status: 'draft', published_at: null, state: 'rascunho'};
+  let slugTouched = !isNew, dirty = false, mode = 'visual', saving = false;
+  let backupKey = 'foton-rascunho-' + id;
+  const backup = JSON.parse(localStorage.getItem(backupKey) || 'null');
+  const readOnly = !isNew && ME.role !== 'admin' && p.author_id && p.author_id !== ME.id;
+
+  main().innerHTML = `<div class="topbar ed-top"><h1>${isNew ? 'Novo artigo' : 'Editar artigo'}</h1>
     <span class="badge ${p.state}" id="st-badge">${STATE[p.state]}</span>
-    <button class="btn ghost" type="button" id="b-prev">Prévia</button>
-    ${!isNew && p.state === 'publicado' ? `<a class="btn ghost" href="/blog/${esc(p.slug)}/" target="_blank" rel="noopener">Ver no site ↗</a>` : ''}
+    <span class="save-state" id="e-sync" aria-live="polite"></span>
+    <button class="btn ghost sm" type="button" id="b-focus" title="Modo foco: só o texto na tela (Ctrl+Shift+F)" aria-pressed="false">Modo foco</button>
+    <button class="btn ghost sm" type="button" id="b-keys" title="Atalhos de teclado (Ctrl+/)">Atalhos</button>
+    <button class="btn ghost sm" type="button" id="b-prev">Prévia</button>
+    ${!isNew && p.state === 'publicado' ? `<a class="btn ghost sm" href="/blog/${esc(p.slug)}/" target="_blank" rel="noopener">Ver no site ↗</a>` : ''}
   </div>
   ${backup && backup.saved > new Date(p.updated_at || 0).getTime() ? `<div class="card" id="bk" style="margin-bottom:16px;border-color:#5a4520">Há uma cópia não salva deste artigo de ${fmtDate(backup.saved)} neste navegador. <button class="btn sm" type="button" id="bk-yes">Recuperar</button> <button class="btn sm ghost" type="button" id="bk-no">Descartar</button></div>` : ''}
+  ${readOnly ? `<div class="card" style="margin-bottom:16px;border-color:#5a4520">Este artigo é de ${esc(p.author_name || 'outro autor')}. Você pode ler, mas só o autor ou um administrador pode salvar mudanças.</div>` : ''}
   <div class="ed-wrap">
-    <div>
+    <div class="ed-main">
       <textarea class="ed-title" id="e-title" rows="1" placeholder="Título do artigo" aria-label="Título">${esc(p.title)}</textarea>
       <div class="slug">Endereço: <span>/blog/</span><input type="text" id="e-slug" value="${esc(p.slug)}" aria-label="Endereço do artigo"><span>/</span></div>
-      <div class="toolbar" id="tb" role="toolbar" aria-label="Formatação">
-        <button type="button" data-cmd="p" title="Parágrafo">¶</button>
-        <button type="button" data-cmd="h2" title="Subtítulo (aparece no índice do artigo)">H2</button>
-        <button type="button" data-cmd="h3" title="Subtítulo menor">H3</button>
-        <span class="sep"></span>
-        <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)"><b>B</b></button>
-        <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
-        <button type="button" data-cmd="link" title="Link (Ctrl+K)">Link</button>
-        <span class="sep"></span>
-        <button type="button" data-cmd="ul" title="Lista">• Lista</button>
-        <button type="button" data-cmd="ol" title="Lista numerada">1. Lista</button>
-        <button type="button" data-cmd="quote" title="Citação">“ ”</button>
-        <button type="button" data-cmd="tip" title="Caixa de destaque">★ Destaque</button>
-        <button type="button" data-cmd="img" title="Inserir imagem">Imagem</button>
-        <button type="button" data-cmd="hr" title="Linha divisória">―</button>
-        <button type="button" data-cmd="faq" title="Pergunta frequente (vira dado estruturado FAQ para o Google)">? Pergunta</button>
-        <span class="sep"></span>
-        <button type="button" data-cmd="undo" title="Desfazer">↶</button>
-        <button type="button" data-cmd="redo" title="Refazer">↷</button>
-        <button type="button" data-cmd="clear" title="Limpar formatação">Tx</button>
-        <button type="button" data-cmd="source" title="Ver e editar o HTML" style="margin-left:auto">&lt;/&gt; HTML</button>
-      </div>
-      <div class="editor" id="e-body" contenteditable="true" data-ph="Comece a escrever. Use H2 para os subtítulos: eles viram o índice do artigo." aria-label="Texto do artigo"></div>
+      <div id="e-ed"></div>
       <textarea class="source hidden" id="e-src" aria-label="HTML do artigo" spellcheck="false"></textarea>
-      <p class="status-line" id="e-words"></p>
+      <p class="status-line ed-count" id="e-words"></p>
     </div>
     <div class="ed-side">
       <div class="card">
@@ -262,6 +303,14 @@ async function viewEditor(id){
           <button class="btn ghost" type="button" id="b-draft">${p.status === 'published' ? 'Voltar a rascunho' : 'Salvar rascunho'}</button>
         </div>
         <p class="status-line" id="e-saved">${isNew ? 'Ainda não salvo.' : `Salvo ${fmtDate(p.updated_at)}${p.updated_by_name ? ' por ' + esc(p.updated_by_name) : ''}.`}</p>
+      </div>
+      <div class="card">
+        <h3>Google (SEO)</h3>
+        <div class="field"><label for="e-kw">Palavra-chave principal</label><input type="text" id="e-kw" maxlength="80" value="${esc(p.seo_kw || '')}" placeholder="Ex.: landing page em Frutal"><div class="hint"><span>O que a pessoa digita no Google para achar este artigo.</span></div></div>
+        <div class="field"><label for="e-st">Título no Google</label><input type="text" id="e-st" maxlength="120" value="${esc(p.seo_title)}"><div class="hint"><span>Vazio = título do artigo.</span><span id="c-st"></span></div></div>
+        <div class="field"><label for="e-sd">Descrição no Google</label><textarea id="e-sd" rows="3" maxlength="300">${esc(p.seo_desc)}</textarea><div class="hint"><span>Vazio = resumo.</span><span id="c-sd"></span></div></div>
+        <div class="snippet" aria-label="Como pode aparecer no Google"><div class="u" id="sn-u"></div><div class="h" id="sn-h"></div><div class="d" id="sn-d"></div></div>
+        <ul class="seo-checks" id="e-seo"></ul>
       </div>
       <div class="card">
         <h3>Card e categoria</h3>
@@ -276,33 +325,54 @@ async function viewEditor(id){
           ? `<select id="e-author"><option value="">Fóton Publicidade (sem autor)</option>${authors.map(a => `<option value="${a.id}"${a.id === p.author_id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><div class="hint"><span>O artigo aparece na página deste autor.</span></div>`
           : `<input type="text" id="e-author" value="${esc(p.author_name || ME.name)}" readonly><div class="hint"><span>O artigo fica no seu nome.</span></div>`}</div>
       </div>
-      <div class="card">
-        <h3>Google (SEO)</h3>
-        <div class="field"><label for="e-st">Título no Google</label><input type="text" id="e-st" maxlength="120" value="${esc(p.seo_title)}"><div class="hint"><span>Vazio = título do artigo.</span><span id="c-st"></span></div></div>
-        <div class="field"><label for="e-sd">Descrição no Google</label><textarea id="e-sd" rows="3" maxlength="300">${esc(p.seo_desc)}</textarea><div class="hint"><span>Vazio = resumo.</span><span id="c-sd"></span></div></div>
-        <div class="snippet" aria-label="Como pode aparecer no Google"><div class="u" id="sn-u"></div><div class="h" id="sn-h"></div><div class="d" id="sn-d"></div></div>
-      </div>
+      <div class="card"><h3>Estrutura</h3><ol class="outline" id="e-outline"></ol></div>
       ${isNew ? '' : `<div class="card"><h3>Histórico</h3><div id="e-revs" class="small muted">Carregando...</div></div>
       <div class="card"><button class="btn danger" type="button" id="b-del" style="width:100%">Excluir artigo</button></div>`}
     </div>
-  </div>`;
+  </div>
+  <input type="file" accept="image/*" multiple hidden id="e-gal">`;
 
-  if (!isNew && ME.role !== 'admin' && p.author_id && p.author_id !== ME.id) {
-    main().insertAdjacentHTML('afterbegin', `<div class="card" style="margin-bottom:16px;border-color:#5a4520">Este artigo é de ${esc(p.author_name || 'outro autor')}. Você pode ler, mas só o autor ou um administrador pode salvar mudanças.</div>`);
-    $$('#b-pub, #b-draft, #b-del').forEach(b => { if (b) b.disabled = true; });
-  }
-  const body = $('#e-body'), src = $('#e-src');
-  body.innerHTML = p.body_html;
+  if (readOnly) $$('#b-pub, #b-draft, #b-del').forEach(b => { if (b) b.disabled = true; });
+  const src = $('#e-src');
+  const touchDevice = matchMedia('(pointer:coarse)').matches;
+
+  // envia e já pede a descrição (alt) de cada imagem nova
+  const uploadWithAlt = async files => {
+    const up = await uploadFiles(files);
+    for (const m of up) if (!m.alt) { const a = await askText('Descreva a imagem em poucas palavras (Google e leitores de tela):', ''); if (a) { m.alt = a.trim(); api('/admin/media/' + m.id, {method: 'PATCH', body: {alt: m.alt}}).catch(() => {}); } }
+    return up;
+  };
+  ED?.destroy();
+  ED = FotonEditor.create({
+    element: $('#e-ed'), content: p.body_html, editable: !readOnly,
+    placeholder: 'Comece a escrever. Digite / para inserir subtítulo, lista, imagem, vídeo, tabela...',
+    barExtra: `<button type="button" data-x="gal" class="fe-only-touch" title="Foto da galeria" aria-label="Foto da galeria">📷</button><button type="button" data-x="source" class="fe-src" title="Ver e editar o HTML">&lt;/&gt;</button>`,
+    ask: askText, toast,
+    upload: uploadWithAlt,
+    pickImage: done => pickMedia(done),
+    searchLinks,
+    onUpdate: () => touch(),
+  });
+  const ed = ED;
+  const alive = () => !ed.editor.isDestroyed; // a tela pode ter mudado antes de um timer disparar
+  $('#e-ed').addEventListener('click', e => {
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    if (b.dataset.x === 'source') toggleSource();
+    if (b.dataset.x === 'gal') $('#e-gal').click();
+  });
+  $('#e-gal').onchange = async e => { const files = [...e.target.files]; e.target.value = ''; for (const m of await uploadWithAlt(files)) ed.insertImage(m); };
+
   const coverBox = $('#e-cover');
-  const drawCover = () => { coverBox.innerHTML = p.cover_url ? `<img src="${esc(p.cover_url)}" alt="">` : '<span class="muted small">Clique para escolher ou enviar</span>'; };
+  const drawCover = () => { coverBox.innerHTML = p.cover_url ? `<img src="${esc(p.cover_url)}" alt="">` : '<span class="muted small">Toque para escolher ou enviar</span>'; };
   drawCover();
 
-  const html = () => mode === 'visual' ? body.innerHTML : src.value;
+  const html = () => mode === 'visual' ? ed.getHTML() : src.value;
   const collect = status => ({
     title: $('#e-title').value, slug: $('#e-slug').value, excerpt: $('#e-exc').value, category: $('#e-cat').value,
-    body_html: html(), cover_id: p.cover_id, cover_alt: $('#e-calt').value, seo_title: $('#e-st').value, seo_desc: $('#e-sd').value,
+    body_html: html(), cover_id: p.cover_id, cover_alt: $('#e-calt').value, seo_title: $('#e-st').value, seo_desc: $('#e-sd').value, seo_kw: $('#e-kw').value,
     author_id: ME.role === 'admin' ? $('#e-author').value : undefined, id: p.id, status, published_at: $('#e-date').value ? new Date($('#e-date').value).toISOString() : null, updated_at: p.updated_at,
   });
+  const sync = (txt, cls = '') => { const el = $('#e-sync'); if (el) { el.textContent = txt; el.className = 'save-state ' + cls; } };
   const counters = () => {
     const c = (el, out, max) => { const n = $(el).value.length; $(out).innerHTML = `<span class="${n > max ? 'over' : ''}">${n}/${max}</span>`; };
     c('#e-exc', '#c-exc', 160); c('#e-st', '#c-st', 60); c('#e-sd', '#c-sd', 160);
@@ -311,122 +381,114 @@ async function viewEditor(id){
     const d = $('#e-sd').value || $('#e-exc').value || 'O resumo do artigo aparece aqui.';
     $('#sn-d').textContent = d.length > 160 ? d.slice(0, 157) + '...' : d;
     $('#sn-u').textContent = location.host + ' › blog › ' + ($('#e-slug').value || '...');
-    const words = (html().replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
-    $('#e-words').textContent = `${words} palavras · cerca de ${Math.max(1, Math.ceil(words / 200))} min de leitura`;
+    const body = html();
+    const words = mode === 'visual' ? ed.words() : (body.replace(/<[^>]+>/g, ' ').match(/\S+/g) || []).length;
+    $('#e-words').textContent = `${words} palavras · ${Math.max(1, Math.ceil(words / 200))} min de leitura`;
+    $('#e-seo').innerHTML = seoChecks({kw: $('#e-kw').value, title: $('#e-title').value, seoTitle: $('#e-st').value, seoDesc: $('#e-sd').value, excerpt: $('#e-exc').value, slug: $('#e-slug').value, html: body, words})
+      .map(x => `<li class="${x.ok}">${esc(x.text)}</li>`).join('');
+    const out = mode === 'visual' ? ed.outline() : [];
+    $('#e-outline').innerHTML = out.length ? out.map(o => `<li class="l${o.level}"><button type="button" data-pos="${o.pos}">${esc(o.text || '(subtítulo vazio)')}</button></li>`).join('') : '<li class="muted small">Os subtítulos (H2 e H3) aparecem aqui e viram o índice do artigo.</li>';
   };
+  $('#e-outline').onclick = e => { const b = e.target.closest('[data-pos]'); if (b) ed.scrollTo(+b.dataset.pos); };
+  let countT;
   const touch = () => {
-    dirty = true; counters();
+    if (readOnly) return;
+    dirty = true; sync('Alterações não salvas', 'warn');
+    clearTimeout(countT); countT = setTimeout(() => alive() && counters(), 250);
     clearTimeout(touch.t);
-    touch.t = setTimeout(() => localStorage.setItem(backupKey, JSON.stringify({...collect(p.status), saved: Date.now()})), 800);
+    touch.t = setTimeout(() => alive() && localStorage.setItem(backupKey, JSON.stringify({...collect(p.status), saved: Date.now()})), 600);
+    // rascunho: salva sozinho no servidor; artigo publicado só muda no site quando você clica em Atualizar
+    clearTimeout(touch.auto);
+    if (p.status !== 'published') touch.auto = setTimeout(() => autosave(), 4000);
   };
   LEAVE_GUARD = () => dirty;
   counters();
 
-  const grow = () => { const t = $('#e-title'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+  const grow = () => { const t = $('#e-title'); if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
   grow(); addEventListener('resize', grow);
-  $('#e-title').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); body.focus(); } };
+  $('#e-title').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(); } };
   $('#e-title').addEventListener('input', grow);
   $('#e-title').oninput = () => { if (!slugTouched) $('#e-slug').value = slugify($('#e-title').value); touch(); };
   $('#e-slug').oninput = () => { slugTouched = true; touch(); };
   $('#e-slug').onblur = () => { $('#e-slug').value = slugify($('#e-slug').value); counters(); };
-  for (const s of ['#e-exc', '#e-cat', '#e-calt', '#e-st', '#e-sd', '#e-author', '#e-date', '#e-src']) $(s).addEventListener('input', touch);
-  body.addEventListener('input', touch);
-  body.addEventListener('paste', e => {
-    const h = e.clipboardData.getData('text/html'), t = e.clipboardData.getData('text/plain');
-    e.preventDefault();
-    if (h) document.execCommand('insertHTML', false, cleanPaste(h));
-    else document.execCommand('insertHTML', false, t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join(''));
-  });
-  body.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmd('link'); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(p.status === 'published' ? 'published' : 'draft'); }
-  });
-  document.execCommand('defaultParagraphSeparator', false, 'p');
+  for (const s of ['#e-exc', '#e-cat', '#e-calt', '#e-st', '#e-sd', '#e-kw', '#e-author', '#e-date', '#e-src']) $(s).addEventListener('input', touch);
 
-  // bloco onde está o cursor
-  const currentBlock = () => {
-    const s = getSelection(); if (!s.rangeCount) return null;
-    let n = s.anchorNode; if (n?.nodeType === 3) n = n.parentNode;
-    while (n && n !== body && !/^(P|H2|H3|ASIDE|BLOCKQUOTE|LI|FIGURE)$/.test(n.tagName)) n = n.parentNode;
-    return n && n !== body ? n : null;
-  };
-  let savedRange = null;
-  body.addEventListener('blur', () => { const s = getSelection(); if (s.rangeCount && body.contains(s.anchorNode)) savedRange = s.getRangeAt(0).cloneRange(); });
-  const restore = () => { body.focus(); if (savedRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(savedRange); } };
-
-  function cmd(c){
-    if (c === 'source') return toggleSource();
-    if (mode !== 'visual') return toast('Volte para o modo visual para usar os botões.', true);
-    restore();
-    const ex = (a, b) => document.execCommand(a, false, b);
-    switch (c) {
-      case 'p': ex('formatBlock', '<p>'); break;
-      case 'h2': case 'h3': { const b = currentBlock(); ex('formatBlock', b?.tagName === c.toUpperCase() ? '<p>' : `<${c}>`); break; }
-      case 'bold': ex('bold'); break;
-      case 'italic': ex('italic'); break;
-      case 'ul': ex('insertUnorderedList'); break;
-      case 'ol': ex('insertOrderedList'); break;
-      case 'quote': { const b = currentBlock(); ex('formatBlock', b?.tagName === 'BLOCKQUOTE' ? '<p>' : '<blockquote>'); break; }
-      case 'tip': {
-        const b = currentBlock();
-        if (!b) { ex('insertHTML', '<aside class="tip">Destaque</aside><p><br></p>'); break; }
-        const n = document.createElement(b.tagName === 'ASIDE' ? 'p' : 'aside');
-        if (n.tagName === 'ASIDE') n.className = 'tip';
-        n.innerHTML = b.innerHTML; b.replaceWith(n);
-        break;
-      }
-      case 'hr': ex('insertHTML', '<hr><p><br></p>'); break;
-      case 'faq': {
-        const qq = prompt('Pergunta (ex.: Quanto custa uma landing page?):', ''); if (!qq) break;
-        const aa = prompt('Resposta curta e direta:', ''); if (!aa) break;
-        ex('insertHTML', `<details><summary>${esc(qq)}</summary><p>${esc(aa)}</p></details><p><br></p>`);
-        break;
-      }
-      case 'undo': ex('undo'); break;
-      case 'redo': ex('redo'); break;
-      case 'clear': ex('removeFormat'); ex('unlink'); break;
-      case 'link': {
-        const sel = getSelection(), a = sel.anchorNode?.parentElement?.closest('a');
-        const url = prompt('Endereço do link (https://... ou /blog/outro-artigo/). Vazio remove o link.', a?.getAttribute('href') || 'https://');
-        if (url === null) break;
-        if (!url.trim() || url === 'https://') { ex('unlink'); break; }
-        if (/^\s*javascript:/i.test(url)) break;
-        if (sel.isCollapsed && !a) ex('insertHTML', `<a href="${esc(url)}">${esc(url)}</a>`); else ex('createLink', url);
-        break;
-      }
-      case 'img': {
-        const r = savedRange;
-        pickMedia(m => {
-          body.focus(); if (r) { const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-          const cap = prompt('Legenda da imagem (opcional):', '') || '';
-          ex('insertHTML', `<figure><img src="${esc(m.url)}" alt="${esc(m.alt || '')}" width="${m.width}" height="${m.height}">${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure><p><br></p>`);
-          touch();
-        });
-        return;
-      }
-    }
-    touch();
-  }
-  $('#tb').addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
-  $('#tb').onclick = e => { const b = e.target.closest('button'); if (b) cmd(b.dataset.cmd); };
   function toggleSource(){
-    if (mode === 'visual') { src.value = body.innerHTML.replace(/<\/(p|h2|h3|ul|ol|aside|blockquote|figure)>/g, '</$1>\n'); body.classList.add('hidden'); src.classList.remove('hidden'); mode = 'source'; }
-    else { body.innerHTML = cleanPaste(src.value).replace(/<aside>/g, '<aside class="tip">'); src.classList.add('hidden'); body.classList.remove('hidden'); mode = 'visual'; }
-    $('[data-cmd="source"]').classList.toggle('on', mode === 'source');
+    const btn = $('[data-x="source"]');
+    if (mode === 'visual') { src.value = ed.getHTML().replace(/<\/(p|h2|h3|ul|ol|aside|blockquote|figure|table|details|pre)>/g, '</$1>\n'); $('#e-ed').classList.add('source-on'); src.classList.remove('hidden'); mode = 'source'; }
+    else { ed.setHTML(src.value); src.classList.add('hidden'); $('#e-ed').classList.remove('source-on'); mode = 'visual'; touch(); }
+    btn?.classList.toggle('on', mode === 'source');
   }
+
+  // modo foco e atalhos
+  const focusMode = on => { document.body.classList.toggle('focus-mode', on); $('#b-focus')?.setAttribute('aria-pressed', on); $('#b-focus').textContent = on ? 'Sair do foco' : 'Modo foco'; };
+  $('#b-focus').onclick = () => focusMode(!document.body.classList.contains('focus-mode'));
+  const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+  const showKeys = () => modal(`<div class="head"><h2>Atalhos do editor</h2><button class="btn ghost sm" type="button" data-close>Fechar</button></div>
+    <table class="keys"><tbody>${[
+      ['/', 'Menu para inserir bloco (subtítulo, lista, imagem, vídeo, tabela, FAQ...)'], ['## + espaço', 'Subtítulo H2 (### para H3)'], ['- + espaço', 'Lista'], ['1. + espaço', 'Lista numerada'], ['> + espaço', 'Citação'], ['!! + espaço', 'Caixa de destaque'], ['```', 'Bloco de código'], ['---', 'Linha divisória'],
+      [`${MOD}+B / I / U`, 'Negrito, itálico, sublinhado'], [`${MOD}+K`, 'Link (busca artigos do blog)'], [`${MOD}+Alt+2 / 3`, 'Subtítulo H2 / H3'], [`${MOD}+Alt+0`, 'Texto normal'], ['Alt+↑ / ↓', 'Mover o bloco para cima ou para baixo'], [`${MOD}+Z / ${MOD}+Shift+Z`, 'Desfazer / refazer'], ['Shift+Enter', 'Quebra de linha no mesmo parágrafo'], [`${MOD}+S`, 'Salvar'], [`${MOD}+Shift+F`, 'Modo foco'], ['Esc', 'Sair do modo foco'],
+    ].map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</tbody></table>
+    <p class="small muted">Arraste e solte imagens direto no texto, ou cole um print. Colar um link do YouTube numa linha vazia vira vídeo.</p>`);
+  $('#b-keys').onclick = showKeys;
+  const keys = e => {
+    if (!document.body.contains($('#e-ed'))) return document.removeEventListener('keydown', keys);
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (!readOnly) save(p.status === 'published' ? 'published' : 'draft'); }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); focusMode(!document.body.classList.contains('focus-mode')); }
+    if (mod && e.key === '/') { e.preventDefault(); showKeys(); }
+    if (e.key === 'Escape' && document.body.classList.contains('focus-mode') && !$('.modal') && !$('.fe-pop')) focusMode(false);
+  };
+  document.addEventListener('keydown', keys);
+
+  // celular: barra de formatação presa logo acima do teclado
+  const vv = window.visualViewport;
+  const kb = () => {
+    if (!document.body.contains($('#e-ed'))) { vv?.removeEventListener('resize', kb); vv?.removeEventListener('scroll', kb); return; }
+    const gap = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0;
+    document.documentElement.style.setProperty('--kb', gap + 'px');
+    document.body.classList.toggle('kb-open', touchDevice && gap > 80 && ed.editor.isFocused);
+  };
+  if (vv && touchDevice) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); ed.editor.on('focus', kb); ed.editor.on('blur', () => setTimeout(kb, 150)); }
 
   coverBox.onclick = () => pickMedia(m => { p.cover_id = m.id; p.cover_url = m.url; if (!$('#e-calt').value) $('#e-calt').value = m.alt || ''; drawCover(); touch(); }, !!p.cover_id && (() => { p.cover_id = null; p.cover_url = ''; drawCover(); touch(); }));
   coverBox.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); coverBox.click(); } };
 
-  async function save(status){
-    const btns = $$('#b-pub, #b-draft'); btns.forEach(b => b.disabled = true);
+  const afterSave = r => {
+    p = r.post; dirty = false; localStorage.removeItem(backupKey);
+    if (isNew) { // vira artigo existente sem recarregar a tela (o cursor continua onde estava)
+      isNew = false; localStorage.removeItem(backupKey); backupKey = 'foton-rascunho-' + p.id;
+      history.replaceState(null, '', '#/posts/' + p.id); $('.ed-top h1').textContent = 'Editar artigo';
+    }
+    $('#e-saved').textContent = `Salvo ${fmtDate(p.updated_at)}.`;
+    $('#st-badge').className = 'badge ' + p.state; $('#st-badge').textContent = STATE[p.state];
+  };
+  // salvamento automático do rascunho
+  async function autosave(){
+    if (!alive() || !dirty || saving || readOnly || p.status === 'published' || mode !== 'visual') return;
+    if (!$('#e-title').value.trim()) return sync('Dê um título para salvar', 'warn');
+    saving = true; sync('Salvando...');
     try {
-      const body = collect(status);
-      const r = isNew && !p.id ? await api('/admin/posts', {method: 'POST', body}) : await api('/admin/posts/' + p.id, {method: 'PUT', body});
-      p = r.post; dirty = false; localStorage.removeItem(backupKey);
-      toast(p.state === 'publicado' ? 'Publicado! Já está no site.' : p.state === 'agendado' ? `Agendado para ${fmtDate(p.published_at)}.` : 'Rascunho salvo.');
-      if (isNew) { LEAVE_GUARD = null; location.hash = '#/posts/' + p.id; return; }
-      viewEditor(p.id);
+      const b = {...collect('draft'), autosave: true};
+      afterSave(isNew && !p.id ? await api('/admin/posts', {method: 'POST', body: b}) : await api('/admin/posts/' + p.id, {method: 'PUT', body: b}));
+      sync('Rascunho salvo ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}), 'ok');
+    } catch (e) { sync(navigator.onLine ? 'Não salvou: ' + e.message : 'Sem internet. O texto está guardado neste aparelho.', 'bad'); }
+    finally { saving = false; if (dirty) { clearTimeout(touch.auto); touch.auto = setTimeout(autosave, 8000); } }
+  }
+  addEventListener('online', () => { if (dirty) autosave(); });
+
+  async function save(status){
+    if (mode !== 'visual') toggleSource();
+    const btns = $$('#b-pub, #b-draft'); btns.forEach(b => b.disabled = true);
+    clearTimeout(touch.auto);
+    try {
+      while (saving) await new Promise(r => setTimeout(r, 100));
+      const wasNew = isNew && !p.id;
+      const r = wasNew ? await api('/admin/posts', {method: 'POST', body: collect(status)}) : await api('/admin/posts/' + p.id, {method: 'PUT', body: collect(status)});
+      toast(r.post.state === 'publicado' ? 'Publicado! Já está no site.' : r.post.state === 'agendado' ? `Agendado para ${fmtDate(r.post.published_at)}.` : 'Rascunho salvo.');
+      dirty = false; localStorage.removeItem(backupKey); LEAVE_GUARD = null;
+      if (wasNew) { location.hash = '#/posts/' + r.post.id; return; }
+      viewEditor(r.post.id);
     } catch (e) { toast(e.message, true); btns.forEach(b => b.disabled = false); }
   }
   $('#b-pub').onclick = () => save('published');
@@ -438,11 +500,13 @@ async function viewEditor(id){
     $('iframe', m.el).srcdoc = doc;
     $('.tabs', m.el).onclick = e => { const b = e.target.closest('button'); if (!b) return; $('iframe', m.el).style.width = b.dataset.w; $$('.tabs button', m.el).forEach(x => x.setAttribute('aria-pressed', x === b)); };
   };
+  const fill = d => {
+    for (const [k, sel] of [['title', '#e-title'], ['slug', '#e-slug'], ['excerpt', '#e-exc'], ['category', '#e-cat'], ['cover_alt', '#e-calt'], ['seo_title', '#e-st'], ['seo_desc', '#e-sd'], ['seo_kw', '#e-kw']]) if (k in d) $(sel).value = d[k] || '';
+    if (mode !== 'visual') toggleSource();
+    ed.setHTML(d.body_html || ''); grow(); touch(); counters();
+  };
   if (backup) {
-    $('#bk-yes')?.addEventListener('click', () => {
-      for (const [k, sel] of [['title', '#e-title'], ['slug', '#e-slug'], ['excerpt', '#e-exc'], ['category', '#e-cat'], ['cover_alt', '#e-calt'], ['seo_title', '#e-st'], ['seo_desc', '#e-sd']]) $(sel).value = backup[k] || '';
-      body.innerHTML = backup.body_html || ''; $('#bk').remove(); dirty = true; counters();
-    });
+    $('#bk-yes')?.addEventListener('click', () => { fill(backup); $('#bk').remove(); });
     $('#bk-no')?.addEventListener('click', () => { localStorage.removeItem(backupKey); $('#bk').remove(); });
   }
   if (!isNew) {
@@ -456,14 +520,13 @@ async function viewEditor(id){
         const b = e.target.closest('[data-rev]'); if (!b) return;
         const {revision} = await api('/admin/revisions/' + b.dataset.rev);
         const d = revision.data;
-        $('#e-title').value = d.title; $('#e-slug').value = d.slug; $('#e-exc').value = d.excerpt; $('#e-cat').value = d.category;
-        $('#e-st').value = d.seo_title; $('#e-sd').value = d.seo_desc; if (ME.role === 'admin' && 'author_id' in d) $('#e-author').value = d.author_id || ''; $('#e-calt').value = d.cover_alt || '';
-        if (mode !== 'visual') toggleSource();
-        body.innerHTML = d.body_html; touch();
+        if (ME.role === 'admin' && 'author_id' in d) $('#e-author').value = d.author_id || '';
+        fill(d);
         toast('Versão carregada no editor. Salve para aplicar.');
       };
     }).catch(() => {});
   }
+  if (isNew) $('#e-title').focus();
 }
 
 // ---------- imagens ----------
@@ -496,7 +559,7 @@ async function pickMedia(onPick, onRemove){
   $('#pm-rm', m.el)?.addEventListener('click', () => { m.close(); onRemove(); });
 }
 async function askAlt(media){
-  const alt = prompt('Descreva a imagem em poucas palavras (ajuda no Google e em leitores de tela):', media.alt || '');
+  const alt = await askText('Descreva a imagem em poucas palavras (ajuda no Google e em leitores de tela):', media.alt || '');
   if (alt) { await api('/admin/media/' + media.id, {method: 'PATCH', body: {alt}}).catch(() => {}); media.alt = alt; }
   return media;
 }

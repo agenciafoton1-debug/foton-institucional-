@@ -130,6 +130,8 @@ create unique index if not exists users_author_slug on users(author_slug) where 
 
 -- cada artigo fica vinculado a quem escreveu
 alter table posts add column if not exists author_id int references users(id) on delete set null;
+-- palavra-chave principal do artigo (checklist de SEO do editor)
+alter table posts add column if not exists seo_kw text not null default '';
 
 -- visitas por artigo e por dia (para "mais lidos"); sem dado pessoal
 create table if not exists post_views (

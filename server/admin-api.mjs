@@ -75,7 +75,7 @@ api.get('/stats', wrap(async (req, res) => {
 const postOut = r => ({
   id: r.id, slug: r.slug, title: r.title, excerpt: r.excerpt, category: r.category, body_html: r.body_html,
   cover_id: r.cover_id, cover_url: r.cover_id ? mediaUrl(r.cover_id, r.cover_filename) : '', cover_alt: r.cover_alt,
-  seo_title: r.seo_title, seo_desc: r.seo_desc, author: r.author, author_id: r.author_id, author_name: r.author_name || '', status: r.status, published_at: r.published_at,
+  seo_title: r.seo_title, seo_desc: r.seo_desc, seo_kw: r.seo_kw || '', author: r.author, author_id: r.author_id, author_name: r.author_name || '', status: r.status, published_at: r.published_at,
   created_at: r.created_at, updated_at: r.updated_at, updated_by_name: r.updated_by_name,
   state: r.status === 'draft' ? 'rascunho' : new Date(r.published_at) > new Date() ? 'agendado' : 'publicado',
 });
@@ -106,7 +106,7 @@ function readPost(b, old = {}, user){
     title, slug, status, published_at,
     excerpt: clip(b.excerpt, 400), category: clip(b.category, 60), body_html: cleanHtml(b.body_html),
     cover_id: b.cover_id ? Number(b.cover_id) || null : null, cover_alt: clip(b.cover_alt, 200),
-    seo_title: clip(b.seo_title, 120), seo_desc: clip(b.seo_desc, 300), author: '',
+    seo_title: clip(b.seo_title, 120), seo_desc: clip(b.seo_desc, 300), seo_kw: clip(b.seo_kw, 80), author: '',
     // autor: o admin escolhe; o editor fica sempre como autor do que escreve
     author_id: user && user.role === 'admin' ? (b.author_id === '' || b.author_id === null ? null : Number(b.author_id) || old.author_id || user.id) : old.author_id || (user ? user.id : null),
   };
@@ -121,7 +121,7 @@ function validate(p){
   }
   return '';
 }
-const COLS = ['slug', 'title', 'excerpt', 'category', 'body_html', 'cover_id', 'cover_alt', 'seo_title', 'seo_desc', 'author', 'author_id', 'status', 'published_at'];
+const COLS = ['slug', 'title', 'excerpt', 'category', 'body_html', 'cover_id', 'cover_alt', 'seo_title', 'seo_desc', 'seo_kw', 'author', 'author_id', 'status', 'published_at'];
 
 api.post('/posts', wrap(async (req, res) => {
   const p = readPost(req.body, {}, req.user);
@@ -149,7 +149,9 @@ api.put('/posts/:id', wrap(async (req, res) => {
       if (old.status === 'published') await client.query('insert into slug_redirects (old_slug, post_id) values ($1, $2) on conflict (old_slug) do update set post_id = excluded.post_id', [old.slug, old.id]);
       await client.query('delete from slug_redirects where old_slug = $1', [p.slug]);
     }
-    await client.query('insert into post_revisions (post_id, data, saved_by) values ($1, $2, $3)', [old.id, Object.fromEntries(COLS.map(c => [c, old[c]])), req.user.id]);
+    // salvamento automático do editor não enche o histórico: guarda versão no máximo a cada 10 min
+    const lastRev = req.body.autosave ? (await client.query("select 1 from post_revisions where post_id = $1 and saved_at > now() - interval '10 minutes' limit 1", [old.id])).rowCount : 0;
+    if (!lastRev) await client.query('insert into post_revisions (post_id, data, saved_by) values ($1, $2, $3)', [old.id, Object.fromEntries(COLS.map(c => [c, old[c]])), req.user.id]);
     await client.query(`update posts set ${COLS.map((c, i) => `${c} = $${i + 1}`).join(', ')}, updated_by = $${COLS.length + 1}, updated_at = now() where id = $${COLS.length + 2}`, [...COLS.map(c => p[c]), req.user.id, old.id]);
     // guarda no máximo 30 versões por artigo
     await client.query('delete from post_revisions where post_id = $1 and id not in (select id from post_revisions where post_id = $1 order by saved_at desc limit 30)', [old.id]);
