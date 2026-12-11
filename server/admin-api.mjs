@@ -197,7 +197,7 @@ api.get('/users', requireAdmin, wrap(async (req, res) => {
 api.post('/users', requireAdmin, wrap(async (req, res) => {
   const email = clip(req.body.email, 200).toLowerCase(), name = clip(req.body.name, 80), role = req.body.role === 'admin' ? 'admin' : 'editor', pass = String(req.body.password || '');
   if (!/^\S+@\S+\.\S+$/.test(email) || !name) return res.status(400).json({error: 'Preencha nome e e-mail.'});
-  if (pass.length < 10) return res.status(400).json({error: 'A senha precisa de pelo menos 10 caracteres.'});
+  if (pass.length < 8) return res.status(400).json({error: 'A senha precisa de pelo menos 8 caracteres.'});
   if (await one('select 1 from users where email = $1', [email])) return res.status(409).json({error: 'Já existe um usuário com esse e-mail.'});
   const u = await one('insert into users (email, name, role, password_hash) values ($1, $2, $3, $4) returning id, email, name, role, active, created_at', [email, name, role, await hashPassword(pass)]);
   await log(req, 'user.create', email);
@@ -206,7 +206,7 @@ api.post('/users', requireAdmin, wrap(async (req, res) => {
 api.patch('/users/:id', requireAdmin, wrap(async (req, res) => {
   const id = Number(req.params.id), b = req.body || {};
   if (id === req.user.id && (b.active === false || b.role === 'editor')) return res.status(400).json({error: 'Você não pode tirar o próprio acesso de administrador.'});
-  if (b.password != null && String(b.password).length < 10) return res.status(400).json({error: 'A senha precisa de pelo menos 10 caracteres.'});
+  if (b.password != null && String(b.password).length < 8) return res.status(400).json({error: 'A senha precisa de pelo menos 8 caracteres.'});
   const u = await one(`update users set name = coalesce($1, name), role = coalesce($2, role), active = coalesce($3, active), password_hash = coalesce($4, password_hash) where id = $5 returning id, email, name, role, active`,
     [b.name ? clip(b.name, 80) : null, ['admin', 'editor'].includes(b.role) ? b.role : null, typeof b.active === 'boolean' ? b.active : null, b.password ? await hashPassword(String(b.password)) : null, id]);
   if (!u) return res.status(404).json({error: 'Usuário não encontrado.'});

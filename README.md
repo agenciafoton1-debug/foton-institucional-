@@ -85,7 +85,7 @@ Na primeira subida, as tabelas são criadas (`server/schema.sql`).
 |---|---|
 | `DATABASE_URL` | Endereço do Postgres (obrigatória) |
 | `SITE_URL` | Endereço final, ex. `https://www.fotonpublicidade.com.br` (canonical, sitemap, RSS) |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cria o primeiro administrador se o banco não tiver usuários (senha com 10+ caracteres) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cria o primeiro administrador se o banco não tiver usuários (senha com 8+ caracteres) |
 | `LEAD_NOTIFY_TO`, `SMTP_URL`, `MAIL_FROM` | Opcional: e-mail de aviso a cada contato novo |
 | `NODE_ENV=production` | Cookie de sessão só em HTTPS |
 

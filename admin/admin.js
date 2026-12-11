@@ -543,7 +543,7 @@ async function viewUsers(){
       <div class="field"><label for="uf-n">Nome</label><input type="text" id="uf-n" required value="${esc(u?.name || '')}"></div>
       <div class="field"><label for="uf-e">E-mail</label><input type="email" id="uf-e" required value="${esc(u?.email || '')}" ${u ? 'disabled' : ''}></div>
       <div class="field"><label for="uf-r">Nível</label><select id="uf-r"><option value="editor">Editor</option><option value="admin"${u?.role === 'admin' ? ' selected' : ''}>Administrador</option></select></div>
-      <div class="field"><label for="uf-p">${u ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial'}</label><input type="text" id="uf-p" autocomplete="new-password" minlength="10" ${u ? '' : 'required'} placeholder="mínimo 10 caracteres"></div>
+      <div class="field"><label for="uf-p">${u ? 'Nova senha (deixe vazio para manter)' : 'Senha inicial'}</label><input type="text" id="uf-p" autocomplete="new-password" minlength="8" ${u ? '' : 'required'} placeholder="mínimo 8 caracteres"></div>
       ${u ? `<div class="field"><label><input type="checkbox" id="uf-a" ${u.active ? 'checked' : ''}> Acesso ativo</label></div>` : ''}
       <p class="err" id="uf-err"></p>
       <button class="btn">Salvar</button></form>`);
@@ -574,7 +574,7 @@ function viewAccount(){
   <div class="card" style="max-width:460px">
   <form id="pf"><h2>Trocar senha</h2>
     <div class="field"><label for="pf-c">Senha atual</label><input type="password" id="pf-c" autocomplete="current-password" required></div>
-    <div class="field"><label for="pf-n">Nova senha</label><input type="password" id="pf-n" autocomplete="new-password" minlength="10" required><div class="hint"><span>Mínimo 10 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.</span></div></div>
+    <div class="field"><label for="pf-n">Nova senha</label><input type="password" id="pf-n" autocomplete="new-password" minlength="8" required><div class="hint"><span>Mínimo 8 caracteres. Uma frase curta é fácil de lembrar e difícil de adivinhar.</span></div></div>
     <p class="err" id="pf-err"></p><button class="btn">Salvar nova senha</button></form></div>`;
   $('#af').onsubmit = async e => {
     e.preventDefault();

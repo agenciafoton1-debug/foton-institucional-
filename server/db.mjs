@@ -23,7 +23,7 @@ export async function seedAdmin(){
   if (n) return;
   const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
   const pass = process.env.ADMIN_PASSWORD || '';
-  if (!email || pass.length < 10) { console.warn('Nenhum usuário no painel. Defina ADMIN_EMAIL e ADMIN_PASSWORD (10+ caracteres) e reinicie.'); return; }
+  if (!email || pass.length < 8) { console.warn('Nenhum usuário no painel. Defina ADMIN_EMAIL e ADMIN_PASSWORD (8+ caracteres) e reinicie.'); return; }
   await q('insert into users (email, name, role, password_hash) values ($1, $2, $3, $4)', [email, process.env.ADMIN_NAME || 'Administrador', 'admin', await bcrypt.hash(pass, 12)]);
   console.log(`Admin criado: ${email}`);
 }

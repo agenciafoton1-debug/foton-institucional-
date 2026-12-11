@@ -67,7 +67,7 @@ export const requireAdmin = (req, res, next) => req.user?.role === 'admin' ? nex
 export async function changePassword(req, res){
   const {current, next: nova} = req.body || {};
   if (!(await bcrypt.compare(String(current || ''), req.user.password_hash))) return res.status(400).json({error: 'Senha atual incorreta.'});
-  if (String(nova || '').length < 10) return res.status(400).json({error: 'A nova senha precisa de pelo menos 10 caracteres.'});
+  if (String(nova || '').length < 8) return res.status(400).json({error: 'A nova senha precisa de pelo menos 8 caracteres.'});
   await q('update users set password_hash = $1 where id = $2', [await bcrypt.hash(nova, 12), req.user.id]);
   // encerra as outras sessões
   await q('delete from sessions where user_id = $1 and token_hash <> $2', [req.user.id, sha(readCookie(req, COOKIE))]);
