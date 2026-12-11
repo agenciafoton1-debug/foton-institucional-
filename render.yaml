@@ -1,4 +1,4 @@
-# Blueprint do Render: site + painel (Node) com banco Postgres.
+# Blueprint do Render: site + blog + painel (Node) com banco Postgres.
 # Custos (dez/2026): web "starter" ~US$ 7/mês e Postgres "basic-256mb" ~US$ 6/mês.
 # Para testar de graça, troque os dois "plan" por "free" (o servidor dorme sem visitas e o banco grátis expira em 30 dias).
 services:

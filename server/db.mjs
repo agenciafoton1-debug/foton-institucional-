@@ -1,9 +1,9 @@
-// Conexão com o Postgres, criação das tabelas e carga inicial (primeiro admin).
+// Conexão com o Postgres, criação das tabelas e carga inicial (artigos de js/posts.js e primeiro admin).
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
-import {ROOT} from '../tools/pages.mjs';
+import {ROOT, R, loadFiles} from '../tools/pages.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.error('Falta a variável DATABASE_URL (endereço do Postgres).'); process.exit(1); }
@@ -30,9 +30,24 @@ export async function seedAdmin(){
   console.log(`Admin criado: ${email}`);
 }
 
+// primeira carga: os artigos que já estão em js/posts.js entram no banco com o mesmo endereço e data
+export async function seedPosts(){
+  const {n} = await one('select count(*)::int n from posts');
+  if (n) return;
+  const {RAW_POSTS} = loadFiles();
+  const list = R.prep(RAW_POSTS);
+  for (const p of list) {
+    const html = p.b.map(R.block).join('\n').replace(/<h2 id="[^"]*">/g, '<h2>');
+    await q(`insert into posts (slug, title, excerpt, category, body_html, status, published_at, created_at, updated_at)
+             values ($1, $2, $3, $4, $5, 'published', $6, $6, $6)`,
+      [p.s, p.t, p.e, p.c, html, (p.iso || '2026-01-01') + 'T12:00:00-03:00']);
+  }
+  console.log(`${list.length} artigos importados de js/posts.js`);
+}
+
 // Mudança de banco: com MIGRATE_FROM_URL apontando para o banco antigo, copia tudo para o novo
 // (só se o novo ainda não tiver usuários). Depois de conferir, apague MIGRATE_FROM_URL.
-const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'audit_log'];
+const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'lead_activities', 'audit_log'];
 export async function copyFromOld(){
   const from = process.env.MIGRATE_FROM_URL;
   if (!from) return;
@@ -50,7 +65,7 @@ export async function copyFromOld(){
       const oldCols = new Set((await old.query(`select column_name from information_schema.columns where table_schema = 'public' and table_name = $1`, [t])).rows.map(r => r.column_name));
       const use = cols.filter(x => oldCols.has(x));
       const {rows} = await old.query(`select ${use.map(x => `"${x}"`).join(', ')} from ${t} order by 1`);
-      for (const r of rows) await c.query(`insert into ${t} (${use.map(x => `"${x}"`).join(', ')}) values (${use.map((x, i) => '$' + (i + 1)).join(', ')})`, use.map(x => r[x]));
+      for (const r of rows) await c.query(`insert into ${t} (${use.map(x => `"${x}"`).join(', ')}) values (${use.map((x, i) => '$' + (i + 1)).join(', ')})`, use.map(x => t === 'leads' && x === 'status' && r[x] === 'descartado' ? 'perdido' : r[x])); // etapa antiga do CRM
       if (use.includes('id')) await c.query(`select setval(pg_get_serial_sequence('${t}', 'id'), greatest((select coalesce(max(id), 0) from ${t}), 1))`);
       console.log(`migração: ${t} ${rows.length} linha(s)`);
     }

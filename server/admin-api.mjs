@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 import {q, one, pool} from './db.mjs';
 import {requireUser, requireAdmin, publicUser, hashPassword, killSessions, changePassword} from './auth.mjs';
 import {cleanHtml, invalidate, mediaUrl, previewHtml, site, toPost} from './content.mjs';
-import {listLeads, updateLead, deleteLead, exportLeads} from './leads.mjs';
+import {listLeads, updateLead, deleteLead, exportLeads, getLeadFull, createLeadManual, addLeadActivity, deleteActivity, crmSummary} from './leads.mjs';
 import {R, buildSite} from '../tools/pages.mjs';
 
 export const api = express.Router();
@@ -35,8 +35,8 @@ api.get('/stats', wrap(async (req, res) => {
     count(*) filter (where status = 'published' and published_at > now())::int agendados,
     count(*) filter (where status = 'draft')::int rascunhos from posts`);
   const l = await one(`select count(*) filter (where status = 'novo')::int novos, count(*) filter (where created_at > now() - interval '30 days')::int mes, count(*)::int total from leads`);
-  const recent = (await q(`select id, name, subject, created_at, status from leads order by created_at desc limit 5`)).rows;
-  res.json({posts: p, leads: l, recent});
+  const recent = (await q(`select id, name, subject, source, created_at, status from leads order by created_at desc limit 5`)).rows;
+  res.json({posts: p, leads: l, recent, crm: await crmSummary()});
 }));
 
 // ---------- artigos ----------
@@ -186,7 +186,12 @@ api.delete('/media/:id', wrap(async (req, res) => {
 
 // ---------- contatos (leads) ----------
 api.get('/leads', wrap(listLeads));
+api.post('/leads', wrap(createLeadManual));
 api.get('/leads.csv', wrap(exportLeads));
+api.get('/leads/team', wrap(async (req, res) => res.json({users: (await q('select id, name from users where active order by name')).rows})));
+api.get('/leads/:id', wrap(getLeadFull));
+api.post('/leads/:id/activities', wrap(addLeadActivity));
+api.delete('/leads/:id/activities/:aid', wrap(deleteActivity));
 api.patch('/leads/:id', wrap(updateLead));
 api.delete('/leads/:id', requireAdmin, wrap(deleteLead));
 

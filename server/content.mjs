@@ -1,5 +1,5 @@
-// Conteúdo público: monta o site em memória (sem blog: nenhum artigo vira página pública).
-// Os artigos do banco só são lidos para a prévia do painel.
+// Conteúdo público: monta o site em memória com os artigos publicados no banco
+// e refaz sozinho quando um artigo muda ou quando chega a hora de um agendado.
 import sanitizeHtml from 'sanitize-html';
 import {q} from './db.mjs';
 import {R, loadFiles, buildSite} from '../tools/pages.mjs';
@@ -50,20 +50,25 @@ export const cleanHtml = html => sanitizeHtml(html || '', {
   exclusiveFilter: f => ['p', 'h2', 'h3'].includes(f.tag) && !f.text.trim() && !f.mediaChildren?.length,
 }).trim();
 
-let cache = null, building = null;
+let cache = null, nextDue = Infinity, building = null;
 
 export async function rebuild(){
   const CFG = config();
   const {rows} = await q(`${SELECT} where p.status = 'published' and p.published_at <= now() order by p.published_at desc, p.id desc`);
   const POSTS = R.prep(rows.map(toPost));
-  const files = buildSite({CFG});
-  cache = {files, CFG, POSTS, at: Date.now()};
+  const files = buildSite({CFG, POSTS, rss: true});
+  // js/posts.js servido do banco: o blog (busca, filtros) e a home continuam usando window.POSTS
+  files.set('js/posts.js', `/* Gerado pelo servidor a partir do banco. */\nwindow.POSTS = ${JSON.stringify(POSTS.map(({i, m, iso, ...p}) => p)).replace(/</g, '\\u003c')};\n`);
+  const due = await q(`select min(published_at) t from posts where status = 'published' and published_at > now()`);
+  nextDue = due.rows[0].t ? +due.rows[0].t : Infinity;
+  const redirects = new Map((await q(`select r.old_slug, p.slug from slug_redirects r join posts p on p.id = r.post_id where p.status = 'published' and p.published_at <= now()`)).rows.map(r => [r.old_slug, r.slug]));
+  cache = {files, CFG, POSTS, redirects, at: Date.now()};
   return cache;
 }
 
-// devolve o site atual
+// devolve o site atual; refaz se algum agendado já deveria ter saído
 export async function site(){
-  if (!cache) building ||= rebuild().finally(() => { building = null; });
+  if (!cache || Date.now() >= nextDue) building ||= rebuild().finally(() => { building = null; });
   if (building) await building;
   return cache;
 }

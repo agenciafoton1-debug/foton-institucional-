@@ -17,7 +17,7 @@
 <meta property="og:url" content="https://foton.onrender.com/">
 <meta property="og:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Site da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Planos e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um fundo animado de física quântica: átomo emitindo fótons, experimento da fenda dupla e partículas emaranhadas. Também conhecido como landing page ou site institucional.">
+<meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um fundo animado de física quântica: átomo emitindo fótons, experimento da fenda dupla e partículas emaranhadas. Também conhecido como landing page, site institucional ou blog corporativo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -36,6 +36,7 @@
       <a href="#sobre" data-nav="sobre">Sobre nós</a>
       <a href="#servicos" data-nav="servicos">Serviços</a>
       <a href="#planos" data-nav="planos">Planos</a>
+      <a href="#blog" data-nav="blog">Blog</a>
       <a href="#contato" data-nav="contato">Contato</a>
       <a class="btn btn-sm" href="#contato">Fale conosco</a>
     </nav>
@@ -191,7 +192,20 @@
   <div class="band cta-band"><div class="cta-in"><h2>Não sabe qual plano escolher?</h2><p>Conte seu momento em uma conversa rápida e indicamos o pacote certo.</p><div class="ctas"><a class="btn btn-light" href="#contato">Falar com a Fóton</a><a class="btn btn-outline-light" href="https://wa.me/5511955550100" target="_blank" rel="noopener">WhatsApp</a></div></div></div>
 </section>
 
-<!-- ============ ARTIGO (só para a prévia do painel; não gera página pública) ============ -->
+<!-- ============ BLOG ============ -->
+<section class="view" data-view="blog" hidden>
+  <div class="band page-head">
+    <h1>Blog</h1>
+    <p class="lead">Guias práticos sobre landing pages, anúncios, Google Meu Negócio e sites. Sem jargão, com exemplos e checklists prontos para usar.</p>
+    <div class="filters">
+      <label class="search"><span class="sr">Buscar artigos</span><input id="q" type="search" placeholder="Buscar artigos"></label>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+  <div class="band"><p class="count mono" id="count" aria-live="polite"></p><div class="cards" id="post-list"><!--POSTS--></div><p class="empty" id="empty" hidden></p></div>
+</section>
+
+<!-- ============ ARTIGO ============ -->
 <section class="view" data-view="artigo" hidden>
   <article class="band article" id="article"><!--ARTICLE--></article>
 </section>
@@ -235,7 +249,7 @@
       <p>Landing pages, tráfego pago, hospedagem e Google Meu Negócio.</p>
     </div>
     <nav aria-label="Rodapé">
-      <a href="#inicio">Início</a><a href="#sobre">Sobre nós</a><a href="#servicos">Serviços</a><a href="#planos">Planos</a><a href="#contato">Contato</a>
+      <a href="#inicio">Início</a><a href="#sobre">Sobre nós</a><a href="#servicos">Serviços</a><a href="#planos">Planos</a><a href="#blog">Blog</a><a href="#contato">Contato</a>
     </nav>
     <div><b>Contato</b><p><span data-cfg="whatsappExibicao">(11) 95555-0100</span><br><span data-cfg="email">contato@foton.com.br</span></p>
       <div class="social"><a href="https://instagram.com/" data-cfg-href="instagram" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" class="fill"/></svg></a><a href="https://wa.me/5511955550100" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg></a><a href="mailto:contato@foton.com.br" aria-label="E-mail"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a></div></div>
@@ -250,6 +264,7 @@
 <script src="js/vendor/gsap.min.js"></script>
 <script src="js/vendor/ScrollTrigger.min.js"></script>
 <script src="js/config.js"></script>
+<script src="js/posts.js"></script>
 <script src="js/render.js"></script>
 <script src="js/app.js"></script>
 <script src="js/hero.js"></script>

@@ -27,7 +27,7 @@ const fmtDay = d => d ? new Date(d).toLocaleDateString('pt-BR', {day: 'numeric',
 const slugify = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
 // datetime-local usa a hora local do navegador
 const toLocalInput = d => { if (!d) return ''; const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
-const LEAD_STATUS = {novo: 'Novo', em_contato: 'Em contato', cliente: 'Virou cliente', descartado: 'Descartado'};
+const LEAD_STATUS = {novo: 'Novo', em_contato: 'Em conversa', proposta: 'Proposta enviada', negociacao: 'Negociando', cliente: 'Virou cliente', perdido: 'Perdido'};
 const STATE = {publicado: 'Publicado', agendado: 'Agendado', rascunho: 'Rascunho'};
 const waNumber = p => { let n = String(p || '').replace(/\D/g, ''); if (n.length >= 10 && n.length <= 11) n = '55' + n; return n.length >= 12 ? n : ''; };
 
@@ -50,7 +50,8 @@ const routes = [
   [/^#\/posts$/, viewPosts],
   [/^#\/posts\/(new|\d+)$/, viewEditor],
   [/^#\/media$/, viewMedia],
-  [/^#\/leads(?:\/(\d+))?$/, viewLeads],
+  [/^#\/leads$/, viewLeads],
+  [/^#\/leads\/(\d+)$/, viewLead],
   [/^#\/users$/, viewUsers],
   [/^#\/conta$/, viewAccount],
 ];
@@ -126,11 +127,21 @@ async function viewDashboard(){
   <div class="grid4">
     <a class="card stat" href="#/posts" style="text-decoration:none;color:inherit"><b>${s.posts.publicados}</b><span>artigos publicados</span></a>
     <a class="card stat" href="#/posts" style="text-decoration:none;color:inherit"><b>${s.posts.agendados + s.posts.rascunhos}</b><span>${s.posts.agendados} agendados · ${s.posts.rascunhos} rascunhos</span></a>
-    <a class="card stat" href="#/leads" style="text-decoration:none;color:inherit"><b>${s.leads.novos}</b><span>contatos novos para responder</span></a>
+    <a class="card stat" href="#/leads" style="text-decoration:none;color:inherit"><b>${s.leads.novos}</b><span>contatos novos sem resposta</span></a>
     <a class="card stat" href="#/leads" style="text-decoration:none;color:inherit"><b>${s.leads.mes}</b><span>contatos nos últimos 30 dias</span></a>
   </div>
+  ${(() => {
+    const st = Object.fromEntries(s.crm.stages.map(x => [x.status, x]));
+    const open = ['em_contato', 'proposta', 'negociacao'].reduce((a, k) => a + (st[k]?.total || 0), 0);
+    return `<div class="card"><div class="topbar" style="margin-bottom:10px"><h2 style="margin:0;margin-right:auto">Para chamar hoje</h2><a class="btn ghost sm" href="#/leads">Abrir contatos</a></div>
+      ${s.crm.due.length ? `<div class="list">${s.crm.due.map(l => `<a class="row lead-row" href="#/leads/${l.id}"><div style="min-width:0"><div class="t">${esc(l.name)}</div><div class="m">${esc(l.next_action || 'Retornar contato')} · ${LEAD_STATUS[l.status]}</div></div><div class="r">${dueBadge(l)}</div></a>`).join('')}</div>` : '<p class="muted">Nenhum retorno marcado para hoje.</p>'}
+      ${s.crm.noNext ? `<p class="small muted" style="margin-top:10px">${s.crm.noNext} contato(s) em negociação sem próximo passo marcado.</p>` : ''}
+    </div>
+    <div class="card"><h2>Funil</h2><div class="funnel">${STAGE_KEYS.map(k => `<a href="#/leads" class="${k}"><b>${st[k]?.n || 0}</b><span>${LEAD_STATUS[k]}</span>${st[k]?.total ? `<span class="m">${money(st[k].total)}</span>` : ''}</a>`).join('')}</div>
+      ${open ? `<p class="small muted" style="margin-top:10px">Em negociação: ${money(open)}.</p>` : ''}</div>`;
+  })()}
   <div class="card"><h2>Últimos contatos</h2>
-    ${s.recent.length ? `<div class="list">${s.recent.map(l => `<a class="row lead-row" href="#/leads/${l.id}"><div><div class="t">${esc(l.name)}</div><div class="m">${esc(l.subject || 'Sem assunto')} · ${fmtDate(l.created_at)}</div></div><div class="r"><span class="badge ${l.status}">${LEAD_STATUS[l.status]}</span></div></a>`).join('')}</div>` : '<p class="muted">Nenhum contato ainda. Eles aparecem aqui quando alguém preencher o formulário do site.</p>'}
+    ${s.recent.length ? `<div class="list">${s.recent.map(l => `<a class="row lead-row" href="#/leads/${l.id}"><div><div class="t">${esc(l.name)}</div><div class="m">${esc(l.subject || SOURCE[l.source] || 'Sem assunto')} · ${fmtDate(l.created_at)}</div></div><div class="r"><span class="badge ${l.status}">${LEAD_STATUS[l.status]}</span></div></a>`).join('')}</div>` : '<p class="muted">Nenhum contato ainda. Eles aparecem aqui quando alguém preencher o formulário do site.</p>'}
   </div>`;
 }
 
@@ -486,48 +497,189 @@ async function viewMedia(){
 }
 
 // ---------- contatos ----------
-async function viewLeads(openId){
-  let status = '', term = '', leads = [], sel = openId ? Number(openId) : null;
-  main().innerHTML = `<div class="topbar"><h1>Contatos</h1><a class="btn ghost" href="/api/admin/leads.csv">Baixar planilha (CSV)</a></div>
-  <div class="filters"><div class="tabs" id="lt">${[['', 'Todos'], ...Object.entries(LEAD_STATUS)].map(([k, t]) => `<button type="button" data-s="${k}" aria-pressed="${k === status}">${t}</button>`).join('')}</div>
-  <input type="search" id="ls" placeholder="Buscar nome, e-mail, telefone ou mensagem"></div>
-  <div class="lead-wrap"><div class="list" id="ll"></div><div id="ld"></div></div>`;
+// ---------- CRM: contatos ----------
+const STAGE_KEYS = Object.keys(LEAD_STATUS);
+const SOURCE = {site: 'Formulário do site', whatsapp: 'WhatsApp', instagram: 'Instagram', indicacao: 'Indicação', telefone: 'Telefone', google: 'Google', outro: 'Outro'};
+const KIND = {nota: 'Anotação', ligacao: 'Ligação', whatsapp: 'WhatsApp', email: 'E-mail', reuniao: 'Reunião', etapa: 'Etapa', sistema: 'Sistema'};
+const PLANS = ['Presença', 'Crescimento', 'Aceleração', 'Avulso'];
+const money = c => c == null ? '' : (c / 100).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL', maximumFractionDigits: c % 100 ? 2 : 0});
+const dayKey = d => new Date(d).toLocaleDateString('en-CA', {timeZone: 'America/Sao_Paulo'});
+// situação do retorno: atrasado, hoje ou futuro
+function dueInfo(l){
+  if (!l.next_at || l.status === 'cliente' || l.status === 'perdido') return null;
+  const k = dayKey(l.next_at), today = dayKey(Date.now());
+  const late = new Date(l.next_at) < Date.now() && k < today;
+  const cls = late ? 'late' : k === today ? 'today' : 'later';
+  const short = new Date(l.next_at).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit'});
+  const label = late ? 'Atrasado · ' + short : k === today ? 'Hoje · ' + new Date(l.next_at).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) : 'Retorno ' + short;
+  return {cls, label};
+}
+const dueBadge = l => { const d = dueInfo(l); return d ? `<span class="due ${d.cls}">${esc(d.label)}</span>` : ''; };
+const leadCard = l => `<a class="lcard" href="#/leads/${l.id}" draggable="true" data-id="${l.id}">
+  <b>${esc(l.name)}</b>
+  <span class="m">${esc(l.plan ? 'Plano ' + l.plan : l.subject || SOURCE[l.source] || '')}${l.value_cents != null ? ' · ' + money(l.value_cents) : ''}</span>
+  ${l.next_action ? `<span class="m next">→ ${esc(l.next_action)}</span>` : ''}
+  <span class="foot">${dueBadge(l)}${l.owner_name ? `<span class="m">${esc(l.owner_name.split(' ')[0])}</span>` : ''}</span></a>`;
+
+// motivo da perda: janela com respostas prontas
+const LOST = ['Achou caro', 'Parou de responder', 'Fechou com outra empresa', 'Não era o momento', 'Não era o público'];
+function askLost(name, current = ''){
+  return new Promise(done => {
+    const m = modal(`<div class="head"><h2>Por que ${esc(name)} não fechou?</h2><button class="btn ghost sm" type="button" data-close>Cancelar</button></div>
+      <form id="lr"><div class="tabs" id="lr-q">${LOST.map(t => `<button type="button">${t}</button>`).join('')}</div>
+      <div class="field" style="margin-top:12px"><label for="lr-t">Motivo</label><input id="lr-t" value="${esc(current)}" required placeholder="Escolha acima ou escreva"></div>
+      <button class="btn">Marcar como perdido</button></form>`);
+    let ok = false;
+    const obs = new MutationObserver(() => { if (!m.el.isConnected) { obs.disconnect(); if (!ok) done(''); } }); obs.observe(document.body, {childList: true});
+    $('#lr-q', m.el).onclick = e => { const b = e.target.closest('button'); if (b) { $('#lr-t', m.el).value = b.textContent; $('#lr-t', m.el).focus(); } };
+    $('#lr', m.el).onsubmit = e => { e.preventDefault(); const v = $('#lr-t', m.el).value.trim(); if (!v) return; ok = true; m.close(); done(v); };
+  });
+}
+
+async function viewLeads(){
+  let mode = localStorage.getItem('crm-mode') || (innerWidth < 760 ? 'lista' : 'quadro');
+  let stage = sessionStorage.getItem('crm-stage') || 'novo', term = '', filter = '', leads = [];
+  main().innerHTML = `<div class="topbar"><h1>Contatos</h1>
+    <div class="tabs" id="cm"><button type="button" data-m="quadro">Quadro</button><button type="button" data-m="lista">Lista</button></div>
+    <a class="btn ghost" href="/api/admin/leads.csv">Planilha (CSV)</a><button class="btn" type="button" id="l-new">+ Novo contato</button></div>
+  <div class="filters"><input type="search" id="ls" placeholder="Buscar nome, e-mail, telefone ou anotação">
+    <div class="tabs" id="lf"><button type="button" data-f="" aria-pressed="true">Todos</button><button type="button" data-f="hoje">Para hoje e atrasados</button><button type="button" data-f="eu">Meus</button></div></div>
+  <div id="crm"></div>`;
   const load = async () => {
-    const qs = new URLSearchParams(); if (status) qs.set('status', status); if (term) qs.set('q', term);
-    leads = (await api('/admin/leads?' + qs)).leads;
-    draw();
+    const qs = new URLSearchParams(); if (term) qs.set('q', term); if (filter === 'hoje') qs.set('due', 'hoje'); if (filter === 'eu') qs.set('owner', 'eu');
+    leads = (await api('/admin/leads?' + qs)).leads; draw();
   };
+  const sum = list => { const t = list.reduce((a, l) => a + (l.value_cents || 0), 0); return t ? money(t) : ''; };
   const draw = () => {
-    $('#ll').innerHTML = leads.length ? leads.map(l => `<a class="row lead-row${l.id === sel ? ' sel' : ''}" href="#/leads/${l.id}" data-id="${l.id}"><div style="min-width:0"><div class="t">${esc(l.name)}</div><div class="m">${esc(l.subject || 'Sem assunto')} · ${fmtDate(l.created_at)}</div><div class="m" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(l.message)}</div></div><div class="r"><span class="badge ${l.status}">${LEAD_STATUS[l.status]}</span></div></a>`).join('')
-      : '<div class="empty">Nenhum contato encontrado.</div>';
-    detail();
+    $$('#cm button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
+    const by = Object.fromEntries(STAGE_KEYS.map(k => [k, leads.filter(l => l.status === k)]));
+    if (mode === 'quadro') {
+      $('#crm').innerHTML = `<div class="board">${STAGE_KEYS.map(k => `<section class="col ${k}" data-stage="${k}"><header><b>${LEAD_STATUS[k]}</b><span class="m">${by[k].length}${sum(by[k]) ? ' · ' + sum(by[k]) : ''}</span></header>
+        <div class="lane">${by[k].map(leadCard).join('') || '<p class="m empty-col">Arraste um contato para cá</p>'}</div></section>`).join('')}</div>
+        <p class="small muted">Arraste os cartões entre as colunas para mudar a etapa. Toque num cartão para abrir a ficha.</p>`;
+    } else {
+      if (!STAGE_KEYS.includes(stage)) stage = 'novo';
+      $('#crm').innerHTML = `<div class="tabs stage-tabs" id="st">${STAGE_KEYS.map(k => `<button type="button" data-s="${k}" aria-pressed="${k === stage}">${LEAD_STATUS[k]} (${by[k].length})</button>`).join('')}</div>
+        ${sum(by[stage]) ? `<p class="small muted">Valor nesta etapa: ${sum(by[stage])}</p>` : ''}
+        <div class="list">${by[stage].map(l => `<a class="row lead-row" href="#/leads/${l.id}"><div style="min-width:0"><div class="t">${esc(l.name)}</div>
+          <div class="m">${esc(l.plan ? 'Plano ' + l.plan : l.subject || SOURCE[l.source] || '')}${l.value_cents != null ? ' · ' + money(l.value_cents) : ''} · chegou ${fmtDay(l.created_at)}</div>
+          ${l.next_action ? `<div class="m">→ ${esc(l.next_action)}</div>` : ''}</div><div class="r">${dueBadge(l)}</div></a>`).join('') || '<div class="empty">Nenhum contato nesta etapa.</div>'}</div>`;
+      $('#st').onclick = e => { const b = e.target.closest('button'); if (!b) return; stage = b.dataset.s; sessionStorage.setItem('crm-stage', stage); draw(); };
+    }
   };
-  const detail = () => {
-    const l = leads.find(x => x.id === sel);
-    if (!l) { $('#ld').innerHTML = leads.length ? '<div class="card muted lead-detail">Escolha um contato para ver os detalhes.</div>' : ''; return; }
-    const wa = waNumber(l.phone);
-    $('#ld').innerHTML = `<div class="card lead-detail">
-      <h2>${esc(l.name)}</h2>
-      <dl class="kv"><dt>E-mail</dt><dd><a href="mailto:${esc(l.email)}">${esc(l.email)}</a></dd><dt>WhatsApp</dt><dd>${esc(l.phone || '-')}</dd><dt>Assunto</dt><dd>${esc(l.subject || '-')}</dd><dt>Recebido</dt><dd>${fmtDate(l.created_at)}</dd><dt>Página</dt><dd>${esc(l.page || '-')}</dd></dl>
-      <div class="msg">${esc(l.message)}</div>
-      <div class="actions" style="margin-bottom:14px">${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá, ${l.name.split(' ')[0]}! Aqui é da Fóton Publicidade, recebemos sua mensagem pelo site.`)}">Responder no WhatsApp</a>` : ''}<a class="btn ghost sm" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Fóton Publicidade: ' + (l.subject || 'seu contato'))}">Responder por e-mail</a></div>
-      <div class="field"><label for="ld-st">Situação</label><select id="ld-st">${Object.entries(LEAD_STATUS).map(([k, t]) => `<option value="${k}"${k === l.status ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
-      <div class="field"><label for="ld-n">Anotações internas</label><textarea id="ld-n" rows="4" placeholder="Ex.: liguei dia 12, pediu proposta do Crescimento">${esc(l.notes)}</textarea></div>
-      <div class="actions"><button class="btn" type="button" id="ld-save">Salvar</button>${ME.role === 'admin' ? '<button class="btn danger" type="button" id="ld-del" style="margin-left:auto">Excluir</button>' : ''}</div>
+  // arrastar entre colunas (computador)
+  let dragId = null;
+  $('#crm').addEventListener('dragstart', e => { const c = e.target.closest('.lcard'); if (!c) return; dragId = Number(c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+  $('#crm').addEventListener('dragend', () => { dragId = null; $$('.col').forEach(c => c.classList.remove('over')); $$('.lcard.dragging').forEach(c => c.classList.remove('dragging')); });
+  $('#crm').addEventListener('dragover', e => { const col = e.target.closest('.col'); if (!col || dragId == null) return; e.preventDefault(); $$('.col').forEach(c => c.classList.toggle('over', c === col)); });
+  $('#crm').addEventListener('drop', async e => {
+    const col = e.target.closest('.col'); if (!col || dragId == null) return; e.preventDefault();
+    const l = leads.find(x => x.id === dragId), to = col.dataset.stage; if (!l || l.status === to) return;
+    const body = {status: to};
+    if (to === 'perdido') { const r = await askLost(l.name); if (!r) return; body.lost_reason = r; body.next_at = null; body.next_action = ''; }
+    if (to === 'cliente') { body.next_at = null; body.next_action = ''; }
+    try { const r = await api('/admin/leads/' + l.id, {method: 'PATCH', body}); Object.assign(l, r.lead); draw(); toast(`${l.name}: ${LEAD_STATUS[to]}.`); } catch (err) { toast(err.message, true); }
+  });
+  $('#cm').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; localStorage.setItem('crm-mode', mode); draw(); };
+  $('#lf').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('#lf button').forEach(x => x.setAttribute('aria-pressed', x === b)); load(); };
+  let t; $('#ls').oninput = e => { clearTimeout(t); t = setTimeout(() => { term = e.target.value.trim(); load(); }, 300); };
+  $('#l-new').onclick = () => newLeadForm();
+  await load();
+}
+
+function newLeadForm(){
+  const m = modal(`<div class="head"><h2>Novo contato</h2><button class="btn ghost sm" type="button" data-close>Fechar</button></div>
+    <form id="nf">
+    <div class="field"><label for="nf-n">Nome</label><input id="nf-n" required autocomplete="off"></div>
+    <div class="row2"><div class="field"><label for="nf-p">WhatsApp</label><input id="nf-p" type="tel" placeholder="(34) 99999-0000"></div>
+    <div class="field"><label for="nf-e">E-mail</label><input id="nf-e" type="email"></div></div>
+    <div class="row2"><div class="field"><label for="nf-s">Como chegou</label><select id="nf-s">${Object.entries(SOURCE).filter(([k]) => k !== 'site').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+    <div class="field"><label for="nf-pl">Plano de interesse</label><select id="nf-pl"><option value="">Ainda não sabe</option>${PLANS.map(p => `<option>${p}</option>`).join('')}</select></div></div>
+    <div class="field"><label for="nf-v">Valor estimado (R$)</label><input id="nf-v" inputmode="decimal" placeholder="Ex.: 997"></div>
+    <div class="field"><label for="nf-m">O que a pessoa precisa</label><textarea id="nf-m" rows="3"></textarea></div>
+    <p class="err" id="nf-err"></p><button class="btn">Cadastrar</button></form>`);
+  $('#nf-n', m.el).focus();
+  $('#nf', m.el).onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const {lead} = await api('/admin/leads', {method: 'POST', body: {name: $('#nf-n', m.el).value, phone: $('#nf-p', m.el).value, email: $('#nf-e', m.el).value, source: $('#nf-s', m.el).value, plan: $('#nf-pl', m.el).value, value: $('#nf-v', m.el).value, message: $('#nf-m', m.el).value}});
+      m.close(); toast('Contato cadastrado.'); location.hash = '#/leads/' + lead.id;
+    } catch (err) { $('#nf-err', m.el).textContent = err.message; }
+  };
+}
+
+// ficha do contato: dados, etapa, próximo passo e histórico
+async function viewLead(id){
+  const [{lead: l0, activities}, {users}] = await Promise.all([api('/admin/leads/' + id), api('/admin/leads/team')]);
+  let l = l0;
+  const draw = acts => {
+    const wa = waNumber(l.phone), first = (l.name || '').split(' ')[0];
+    const timeline = [...acts.map(a => ({...a, at: a.created_at})), ...(l.source === 'site' ? [{kind: 'sistema', body: `Chegou pelo formulário${l.page ? ' (' + l.page + ')' : ''}${l.subject ? ' · ' + l.subject : ''}`, at: l.created_at, msg: l.message}] : [])]
+      .sort((a, b) => new Date(b.at) - new Date(a.at));
+    main().innerHTML = `<div class="topbar"><a class="btn ghost sm" href="#/leads">← Contatos</a><h1>${esc(l.name)}</h1><span class="badge ${l.status}">${LEAD_STATUS[l.status]}</span></div>
+    <div class="stagebar" id="sb" role="group" aria-label="Etapa">${STAGE_KEYS.map(k => `<button type="button" data-s="${k}" class="${k}" aria-pressed="${k === l.status}">${LEAD_STATUS[k]}</button>`).join('')}</div>
+    ${l.status === 'perdido' && l.lost_reason ? `<p class="small muted">Motivo: ${esc(l.lost_reason)}</p>` : ''}
+    <div class="lead-wrap">
+      <div>
+        <div class="card next-card ${dueInfo(l)?.cls || ''}"><h2>Próximo passo</h2>
+          <div class="row2"><div class="field"><label for="nx-a">O que fazer</label><input id="nx-a" value="${esc(l.next_action)}" placeholder="Ex.: mandar proposta do Crescimento"></div>
+          <div class="field"><label for="nx-d">Quando</label><input id="nx-d" type="datetime-local" value="${toLocalInput(l.next_at)}"></div></div>
+          <div class="actions"><button class="btn sm" type="button" id="nx-save">Salvar próximo passo</button>${l.next_at || l.next_action ? '<button class="btn ghost sm" type="button" id="nx-done">Feito, limpar</button>' : ''}
+          <span class="quick">${[['Amanhã', 1], ['3 dias', 3], ['1 semana', 7]].map(([t, d]) => `<button class="btn ghost sm" type="button" data-d="${d}">${t}</button>`).join('')}</span></div>
+        </div>
+        <div class="card"><h2>Registrar conversa</h2>
+          <form id="af"><div class="tabs" id="ak">${['ligacao', 'whatsapp', 'email', 'reuniao', 'nota'].map((k, i) => `<button type="button" data-k="${k}" aria-pressed="${i === 0}">${KIND[k]}</button>`).join('')}</div>
+          <div class="field" style="margin-top:10px"><textarea id="ab" rows="3" placeholder="O que foi conversado? Ex.: gostou do Crescimento, vai ver com o sócio" aria-label="O que aconteceu"></textarea></div>
+          <button class="btn sm">Registrar</button></form>
+        </div>
+        <div class="card"><h2>Histórico</h2><ol class="timeline">${timeline.map(a => `<li class="${a.kind}"><div class="h"><b>${KIND[a.kind] || a.kind}</b><span class="m">${fmtDate(a.at)}${a.user_name ? ' · ' + esc(a.user_name) : ''}</span>${a.id && !['etapa', 'sistema'].includes(a.kind) ? `<button type="button" class="x" data-del="${a.id}" aria-label="Apagar registro">×</button>` : ''}</div><p>${esc(a.body)}</p>${a.msg ? `<div class="msg">${esc(a.msg)}</div>` : ''}</li>`).join('') || '<li class="m">Nada registrado ainda.</li>'}</ol></div>
+      </div>
+      <div class="card lead-detail">
+        <div class="actions" style="margin-bottom:14px">${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(`Olá, ${first}! Aqui é da Fóton Publicidade.`)}">WhatsApp</a><a class="btn ghost sm" href="tel:+${wa}">Ligar</a>` : ''}${l.email ? `<a class="btn ghost sm" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Fóton Publicidade: ' + (l.subject || 'seu contato'))}">E-mail</a>` : ''}</div>
+        <form id="df">
+        <div class="field"><label for="d-n">Nome</label><input id="d-n" value="${esc(l.name)}"></div>
+        <div class="field"><label for="d-p">WhatsApp</label><input id="d-p" type="tel" value="${esc(l.phone)}"></div>
+        <div class="field"><label for="d-e">E-mail</label><input id="d-e" type="email" value="${esc(l.email)}"></div>
+        <div class="row2"><div class="field"><label for="d-pl">Plano de interesse</label><select id="d-pl"><option value="">Ainda não sabe</option>${[...new Set([...PLANS, l.plan].filter(Boolean))].map(p => `<option${p === l.plan ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+        <div class="field"><label for="d-v">Valor (R$)</label><input id="d-v" inputmode="decimal" value="${l.value_cents == null ? '' : (l.value_cents / 100).toLocaleString('pt-BR')}" placeholder="Ex.: 997"></div></div>
+        <div class="row2"><div class="field"><label for="d-s">Como chegou</label><select id="d-s">${Object.entries(SOURCE).map(([k, v]) => `<option value="${k}"${k === l.source ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="field"><label for="d-o">Responsável</label><select id="d-o"><option value="">Ninguém</option>${users.map(u => `<option value="${u.id}"${u.id === l.owner_id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div></div>
+        <div class="field"><label for="d-nt">Anotações fixas</label><textarea id="d-nt" rows="3" placeholder="O que vale lembrar sempre: ramo, sócio, horário bom para ligar">${esc(l.notes)}</textarea></div>
+        <dl class="kv"><dt>Chegou</dt><dd>${fmtDate(l.created_at)}</dd><dt>Na etapa desde</dt><dd>${fmtDay(l.stage_at)}</dd></dl>
+        <div class="actions"><button class="btn sm">Salvar dados</button>${ME.role === 'admin' ? '<button class="btn danger sm" type="button" id="d-del" style="margin-left:auto">Excluir</button>' : ''}</div>
+        </form>
+      </div>
     </div>`;
-    $('#ld-save').onclick = async () => {
-      const r = await api('/admin/leads/' + l.id, {method: 'PATCH', body: {status: $('#ld-st').value, notes: $('#ld-n').value}});
-      Object.assign(l, r.lead); toast('Contato atualizado.'); draw();
+    const patch = async (body, msg) => { try { l = (await api('/admin/leads/' + l.id, {method: 'PATCH', body})).lead; toast(msg); draw(acts); } catch (err) { toast(err.message, true); } };
+    $('#sb').onclick = async e => {
+      const b = e.target.closest('button'); if (!b || b.dataset.s === l.status) return;
+      const body = {status: b.dataset.s};
+      if (body.status === 'perdido') { const r = await askLost(l.name, l.lost_reason || ''); if (!r) return; body.lost_reason = r; }
+      if (body.status === 'cliente' || body.status === 'perdido') { body.next_at = null; body.next_action = ''; }
+      patch(body, 'Etapa: ' + LEAD_STATUS[body.status] + '.').then(reload);
     };
-    $('#ld-del')?.addEventListener('click', async () => {
-      if (!confirm(`Excluir o contato de ${l.name}? Use isso para pedidos de remoção de dados (LGPD).`)) return;
-      await api('/admin/leads/' + l.id, {method: 'DELETE'}); leads = leads.filter(x => x !== l); sel = null; toast('Contato excluído.'); draw();
+    $('#nx-save').onclick = () => patch({next_action: $('#nx-a').value, next_at: $('#nx-d').value ? new Date($('#nx-d').value).toISOString() : null}, 'Próximo passo salvo.');
+    $('#nx-done')?.addEventListener('click', () => patch({next_action: '', next_at: null}, 'Próximo passo concluído.'));
+    $$('.quick [data-d]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.d)); d.setHours(9, 0, 0, 0); $('#nx-d').value = toLocalInput(d); if (!$('#nx-a').value) $('#nx-a').focus(); });
+    let kind = 'ligacao';
+    $('#ak').onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; $$('#ak button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    $('#af').onsubmit = async e => {
+      e.preventDefault();
+      try { const r = await api(`/admin/leads/${l.id}/activities`, {method: 'POST', body: {kind, body: $('#ab').value}}); l = r.lead; acts = r.activities; toast('Registrado.'); draw(acts); }
+      catch (err) { toast(err.message, true); }
+    };
+    $('.timeline').onclick = async e => {
+      const b = e.target.closest('[data-del]'); if (!b || !confirm('Apagar este registro do histórico?')) return;
+      await api(`/admin/leads/${l.id}/activities/${b.dataset.del}`, {method: 'DELETE'}); reload();
+    };
+    $('#df').onsubmit = e => { e.preventDefault(); patch({name: $('#d-n').value, phone: $('#d-p').value, email: $('#d-e').value, plan: $('#d-pl').value, value: $('#d-v').value, source: $('#d-s').value, owner_id: $('#d-o').value || null, notes: $('#d-nt').value}, 'Dados salvos.'); };
+    $('#d-del')?.addEventListener('click', async () => {
+      if (!confirm(`Excluir o contato de ${l.name} e todo o histórico? Use isso para pedidos de remoção de dados (LGPD).`)) return;
+      await api('/admin/leads/' + l.id, {method: 'DELETE'}); toast('Contato excluído.'); location.hash = '#/leads';
     });
   };
-  $('#lt').onclick = e => { const b = e.target.closest('button'); if (!b) return; status = b.dataset.s; $$('#lt button').forEach(x => x.setAttribute('aria-pressed', x === b)); load(); };
-  let t; $('#ls').oninput = e => { clearTimeout(t); t = setTimeout(() => { term = e.target.value.trim(); load(); }, 300); };
-  $('#ll').addEventListener('click', e => { const a = e.target.closest('[data-id]'); if (!a) return; e.preventDefault(); sel = Number(a.dataset.id); history.replaceState(null, '', '#/leads/' + sel); draw(); if (innerWidth < 1100) $('#ld').scrollIntoView({behavior: 'smooth'}); });
-  await load();
+  const reload = async () => { const r = await api('/admin/leads/' + l.id); l = r.lead; draw(r.activities); };
+  draw(activities);
 }
 
 // ---------- usuários ----------

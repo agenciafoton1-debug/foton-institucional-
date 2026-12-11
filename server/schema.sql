@@ -86,6 +86,31 @@ create table if not exists leads (
 );
 create index if not exists leads_created on leads(created_at desc);
 
+-- CRM (dez/2026): funil de vendas, próximo passo, valor, origem e histórico de cada contato
+alter table leads add column if not exists source      text not null default 'site';
+alter table leads add column if not exists plan        text not null default '';
+alter table leads add column if not exists value_cents int;
+alter table leads add column if not exists next_action text not null default '';
+alter table leads add column if not exists next_at     timestamptz;
+alter table leads add column if not exists lost_reason text not null default '';
+alter table leads add column if not exists owner_id    int references users(id) on delete set null;
+alter table leads add column if not exists stage_at    timestamptz not null default now();
+-- etapas antigas -> novas ("descartado" virou "perdido")
+alter table leads drop constraint if exists leads_status_check;
+update leads set status = 'perdido' where status = 'descartado';
+alter table leads add constraint leads_status_check check (status in ('novo', 'em_contato', 'proposta', 'negociacao', 'cliente', 'perdido'));
+create index if not exists leads_next_at on leads(next_at) where next_at is not null;
+
+create table if not exists lead_activities (
+  id         serial primary key,
+  lead_id    int not null references leads(id) on delete cascade,
+  user_id    int references users(id) on delete set null,
+  kind       text not null default 'nota' check (kind in ('nota', 'ligacao', 'whatsapp', 'email', 'reuniao', 'etapa', 'sistema')),
+  body       text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists lead_activities_lead on lead_activities(lead_id, created_at desc);
+
 create table if not exists audit_log (
   id         serial primary key,
   user_id    int references users(id) on delete set null,
