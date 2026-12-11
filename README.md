@@ -87,6 +87,7 @@ Na primeira subida, as tabelas são criadas (`server/schema.sql`).
 | `SITE_URL` | Endereço final, ex. `https://www.fotonpublicidade.com.br` (canonical, sitemap, RSS) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Cria o primeiro administrador se o banco não tiver usuários (senha com 8+ caracteres) |
 | `LEAD_NOTIFY_TO`, `SMTP_URL`, `MAIL_FROM` | Opcional: e-mail de aviso a cada contato novo |
+| `MIGRATE_FROM_URL` | Só na troca de banco: endereço do banco antigo. Na subida, se o banco novo estiver vazio, tudo é copiado. Apague depois. |
 | `NODE_ENV=production` | Cookie de sessão só em HTTPS |
 
 **Rodar no computador**

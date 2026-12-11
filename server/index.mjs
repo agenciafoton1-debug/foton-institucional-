@@ -4,13 +4,14 @@
 import path from 'node:path';
 import express from 'express';
 import {ROOT} from '../tools/pages.mjs';
-import {q, one, migrate, seedAdmin} from './db.mjs';
+import {q, one, migrate, seedAdmin, copyFromOld} from './db.mjs';
 import {site} from './content.mjs';
 import {session, login, logout} from './auth.mjs';
 import {createLead} from './leads.mjs';
 import {api as adminApi} from './admin-api.mjs';
 
 await migrate();
+await copyFromOld();
 await seedAdmin();
 
 const app = express();
