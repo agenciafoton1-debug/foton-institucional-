@@ -26,7 +26,10 @@
 <meta name="twitter:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- fontes sem travar a primeira pintura: o texto aparece na fonte do sistema e troca quando a fonte chega -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/glossario.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Fóton Publicidade","url":"https://foton.onrender.com/","logo":"https://foton.onrender.com/img/logo-foton.png"}</script>
@@ -37,7 +40,7 @@
 
 <header class="top" id="top">
   <div class="top-in">
-    <a class="logo" href="/./" aria-label="Fóton Publicidade, página inicial"><img src="/img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+    <a class="logo" href="/./" aria-label="Fóton Publicidade, página inicial"><img src="/img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
     <button class="burger" id="burger" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span><span></span></button>
     <nav id="nav" aria-label="Principal">
       <a href="/./" data-nav="inicio">Início</a>
@@ -67,7 +70,7 @@
 <footer class="foot band">
   <div class="foot-in">
     <div>
-      <a class="logo" href="/./"><img src="/img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+      <a class="logo" href="/./"><img src="/img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
       <p>Landing pages, tráfego pago, hospedagem e Google Meu Negócio.</p>
     </div>
     <nav aria-label="Rodapé">

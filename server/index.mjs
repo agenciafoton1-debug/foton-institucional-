@@ -4,7 +4,7 @@
 import path from 'node:path';
 import express from 'express';
 import sharp from 'sharp';
-import {ROOT} from '../tools/pages.mjs';
+import {ROOT, R} from '../tools/pages.mjs';
 import {q, one, migrate, seedAdmin, seedPosts, copyFromOld} from './db.mjs';
 import {site, countView} from './content.mjs';
 import {session, login, logout} from './auth.mjs';
@@ -134,6 +134,25 @@ app.get(['/sitemap.xml', '/robots.txt', '/rss.xml'], wrap(async (req, res) => {
   res.set('Cache-Control', 'public, max-age=300').type(TYPES[path.extname(f)] + '; charset=utf-8').send(s.files.get(f));
 }));
 app.get('/feed', (req, res) => res.redirect(301, '/rss.xml'));
+
+// imagem de compartilhar dos artigos sem foto de capa: a arte da capa (SVG) vira um JPG 1200x630 com a logo
+const artCache = new Map();
+const LOGO = sharp(path.join(ROOT, 'img/logo-foton.png')).resize(306).png().toBuffer();
+app.get('/blog/:slug/compartilhar.jpg', wrap(async (req, res) => {
+  const s = await site();
+  const p = s.POSTS.find(x => x.s === req.params.slug);
+  if (!p) return res.status(404).end();
+  let buf = artCache.get(p.s);
+  if (!buf) {
+    const svg = R.cover(p.i + 1, p.c).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" ');
+    buf = await sharp(Buffer.from(svg)).resize(1200, 630, {fit: 'cover'})
+      .composite([{input: await LOGO, left: 1200 - 306 - 48, top: 630 - 120 - 36, blend: 'lighten'}])
+      .flatten({background: '#050817'}).jpeg({quality: 84, mozjpeg: true}).toBuffer();
+    if (artCache.size > 300) artCache.clear();
+    artCache.set(p.s, buf);
+  }
+  res.set({'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400'}).send(buf);
+}));
 
 app.get(/.*/, wrap(async (req, res) => {
   const s = await site();

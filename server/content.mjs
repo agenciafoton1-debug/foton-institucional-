@@ -81,7 +81,7 @@ export async function rebuild(){
   const pop = (await q(`select p.slug, sum(v.views)::int n from post_views v join posts p on p.id = v.post_id where v.day > current_date - 30 and p.status = 'published' and p.published_at <= now() group by p.slug order by n desc limit 5`)).rows;
   const POPULAR = pop.map(r => POSTS.find(p => p.s === r.slug)).filter(Boolean);
   const GL = await publishedGlossary(authors);
-  const files = buildSite({CFG, POSTS, rss: true, AUTHORS: [...authors.values()].filter(Boolean), POPULAR, TERMS: GL.TERMS});
+  const files = buildSite({CFG, POSTS, rss: true, coverShare: true, AUTHORS: [...authors.values()].filter(Boolean), POPULAR, TERMS: GL.TERMS});
   // js/posts.js servido do banco: o blog (busca, filtros) e a home continuam usando window.POSTS
   files.set('js/posts.js', `/* Gerado pelo servidor a partir do banco. */\nwindow.POSTS = ${JSON.stringify(POSTS.map(({i, m, iso, ...p}) => p)).replace(/</g, '\\u003c')};\n`);
   const due = await q(`select min(published_at) t from posts where status = 'published' and published_at > now()`);

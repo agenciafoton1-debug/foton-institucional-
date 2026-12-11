@@ -20,7 +20,10 @@
 <meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um topo animado em que a logo da Fóton se forma com partículas de luz. Também conhecido como landing page, site institucional ou blog corporativo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- fontes sem travar a primeira pintura: o texto aparece na fonte do sistema e troca quando a fonte chega -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="{{PAGE}}">
@@ -29,7 +32,7 @@
 
 <header class="top" id="top">
   <div class="top-in">
-    <a class="logo" href="#inicio" aria-label="Fóton Publicidade, página inicial"><img src="img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+    <a class="logo" href="#inicio" aria-label="Fóton Publicidade, página inicial"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
     <button class="burger" id="burger" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span><span></span></button>
     <nav id="nav" aria-label="Principal">
       <a href="#inicio" data-nav="inicio">Início</a>
@@ -167,7 +170,7 @@
     <h1>Serviços</h1>
     <p class="lead">Quatro serviços que funcionam sozinhos e rendem ainda mais juntos: o anúncio leva à landing page, o Google traz quem já está procurando, e a hospedagem mantém tudo no ar.</p>
   </div>
-  <div class="band"><div class="cards cards-lg cards-2" id="all-services"></div></div>
+  <div class="band"><h2 class="sr-only">O que fazemos</h2><div class="cards cards-lg cards-2" id="all-services"></div></div>
   <div class="band tint">
     <h2>Perguntas frequentes</h2>
     <div class="faq" id="faq"></div>
@@ -259,7 +262,7 @@
 <footer class="foot band">
   <div class="foot-in">
     <div>
-      <a class="logo" href="#inicio"><img src="img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+      <a class="logo" href="#inicio"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
       <p>Landing pages, tráfego pago, hospedagem e Google Meu Negócio.</p>
     </div>
     <nav aria-label="Rodapé">
