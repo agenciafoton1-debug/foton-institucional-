@@ -62,6 +62,7 @@ function layout(){
   oy = by + (q.height - CROP.h * scale) / 2;
   seed = 7;
   stars = Array.from({length: W < 720 ? 60 : 130}, () => ({x: rnd() * W, y: rnd() * H, s: rnd() * 1.2 + .3, a: rnd() * .5 + .12, p: rnd() * 6.3}));
+  buildSphere(Math.round(Math.max(90, Math.min(420, orbPos().r ** 2 * .55))));
   if (!sample) return;
   // densidade: menos partículas no celular, sempre com a letra legível
   const max = W < 720 ? 1500 : 5200;
@@ -92,15 +93,62 @@ function layout(){
 
 const orbPos = () => ({x: ox + (ORB.x - CROP.x) * scale, y: oy + (ORB.y - CROP.y) * scale, r: ORB.r * scale});
 
-function drawOrb(x, y, r, glow){
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.2);
-  g.addColorStop(0, `rgba(160,190,255,${.55 * glow})`);
-  g.addColorStop(.35, `rgba(105,152,255,${.22 * glow})`);
-  g.addColorStop(1, 'rgba(105,152,255,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.2, 0, 6.3); ctx.fill();
-  const c = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
-  c.addColorStop(0, '#f2f6ff'); c.addColorStop(.35, '#7fa6ff'); c.addColorStop(1, '#2f5cf0');
-  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
+// o fóton em 3D: uma esfera de partículas (como as letras) que gira, com luz vinda do alto à esquerda.
+// Os pontos ficam espalhados por igual na superfície (espiral de Fibonacci); os da frente são maiores e mais
+// claros, os de trás ficam escuros e pequenos, e são desenhados primeiro para a frente cobrir o fundo.
+const SPH = [];
+function buildSphere(n){
+  SPH.length = 0;
+  const ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + .5) / n * 2, rr = Math.sqrt(1 - y * y), a = i * ga;
+    SPH.push({x: Math.cos(a) * rr, y, z: Math.sin(a) * rr, j: .8 + ((i * 7919) % 97) / 97 * .4});
+  }
+}
+const LIGHT = (() => { const v = [-.55, -.65, .52], m = Math.hypot(...v); return v.map(c => c / m); })();
+const lerp = (a, b, k) => a + (b - a) * k;
+function orbColor(k){ // 0 = sombra, 1 = brilho
+  const c = k < .55 ? [lerp(22, 74, k / .55), lerp(40, 118, k / .55), lerp(150, 250, k / .55)]
+                   : [lerp(74, 238, (k - .55) / .45), lerp(118, 244, (k - .55) / .45), lerp(250, 255, (k - .55) / .45)];
+  return `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+}
+function drawOrb(x, y, r, glow, t, alpha = 1, halo = true){
+  if (halo) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.2);
+    g.addColorStop(0, `rgba(160,190,255,${.45 * glow * alpha})`);
+    g.addColorStop(.35, `rgba(105,152,255,${.18 * glow * alpha})`);
+    g.addColorStop(1, 'rgba(105,152,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.2, 0, 6.3); ctx.fill();
+  }
+  // corpo: um miolo escuro e translúcido dá volume, para a esfera não parecer oca
+  const c = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .05, x, y, r);
+  c.addColorStop(0, `rgba(120,160,255,${.55 * alpha})`); c.addColorStop(.7, `rgba(40,70,200,${.35 * alpha})`); c.addColorStop(1, 'rgba(20,30,110,0)');
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r * 1.02, 0, 6.3); ctx.fill();
+  // giro em dois eixos: o eixo é inclinado, então a esfera parece rolar e não só girar no lugar
+  const ay = reduce ? .6 : t * .9, ax = -.42;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const dot = Math.max(1, Math.min(2.6, r * .13));
+  const pts3 = SPH.map(p => {
+    const x1 = p.x * cy + p.z * sy, z1 = -p.x * sy + p.z * cy;
+    const y2 = p.y * cx - z1 * sx, z2 = p.y * sx + z1 * cx;
+    return {x: x1, y: y2, z: z2, j: p.j};
+  }).sort((a, b) => a.z - b.z);
+  for (const p of pts3) {
+    const per = 1 + p.z * .12; // leve perspectiva
+    const lit = Math.max(0, p.x * LIGHT[0] + p.y * LIGHT[1] + p.z * LIGHT[2]);
+    const front = (p.z + 1) / 2;
+    const k = Math.min(1, .12 + lit * .8 + Math.pow(lit, 12) * .5);
+    ctx.globalAlpha = alpha * (.25 + .75 * front) * glow;
+    ctx.fillStyle = orbColor(k * (.45 + .55 * front));
+    const s = dot * p.j * (.6 + .55 * front) * per;
+    ctx.fillRect(x + p.x * r * per - s / 2, y + p.y * r * per - s / 2, s, s);
+  }
+  // reflexo: o ponto de luz que faz a esfera "virar" 3D
+  ctx.globalAlpha = alpha * .85;
+  const h = ctx.createRadialGradient(x - r * .42, y - r * .45, 0, x - r * .42, y - r * .45, r * .45);
+  h.addColorStop(0, 'rgba(255,255,255,.9)'); h.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = h; ctx.beginPath(); ctx.arc(x - r * .42, y - r * .45, r * .45, 0, 6.3); ctx.fill();
+  ctx.globalAlpha = 1;
 }
 
 function draw(t){
@@ -181,11 +229,10 @@ function draw(t){
   // o rastro fixo da logo: três sombras à esquerda da esfera
   const settle = phase === 'intro' ? Math.max(0, Math.min(1, (t - INTRO.orb) / .6)) : 1;
   for (let i = 3; i >= 1; i--) {
-    ctx.globalAlpha = settle * (.16 + (3 - i) * .07); ctx.fillStyle = '#6a63e8';
-    ctx.beginPath(); ctx.arc(o.x - i * o.r * 1.05, o.y + i * o.r * .02, o.r * (1 - i * .12), 0, 6.3); ctx.fill();
+    if (settle > 0) drawOrb(o.x - i * o.r * 1.05, o.y + i * o.r * .02, o.r * (1 - i * .12), 1, t - i * .25, settle * (.14 + (3 - i) * .08), false);
   }
   ctx.globalAlpha = 1;
-  drawOrb(px, py, o.r, glow);
+  drawOrb(px, py, o.r, glow, t);
   // anel de luz quando o fóton chega
   if (flash) {
     const k = (t - flash) / 1.1;
