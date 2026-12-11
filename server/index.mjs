@@ -10,11 +10,14 @@ import {site, countView} from './content.mjs';
 import {session, login, logout} from './auth.mjs';
 import {createLead} from './leads.mjs';
 import {api as adminApi} from './admin-api.mjs';
+import {glossaryApi, migrateGlossary, seedGlossary} from './glossary.mjs';
 
 await migrate();
+await migrateGlossary();
 await copyFromOld();
 await seedAdmin();
 await seedPosts();
+await seedGlossary();
 
 const app = express();
 app.disable('x-powered-by');
@@ -68,6 +71,7 @@ app.get('/api/posts/:slug', wrap(async (req, res) => {
   if (!p) return res.status(404).json({error: 'Artigo não encontrado.'});
   res.set('Cache-Control', 'public, max-age=60').json({slug: p.s, titulo: p.t, categoria: p.c, resumo: p.e, data: p.iso, atualizado: p.upd || p.iso, leitura_min: p.m, capa: p.img ? s.CFG.site + p.img : '', html: p.html, url: `${s.CFG.site}/blog/${p.s}/`});
 }));
+app.use('/api/admin/glossario', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, glossaryApi);
 app.use('/api/admin', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, adminApi);
 app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada.'}));
 
@@ -157,6 +161,8 @@ app.get(/.*/, wrap(async (req, res) => {
   if (!p.endsWith('/') && s.files.has(p.slice(1) + '/index.html')) return res.redirect(301, p + '/' + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
   const m = p.match(/^\/blog\/([^/]+)\/?$/);
   if (m && s.redirects.has(m[1])) return res.redirect(301, `/blog/${s.redirects.get(m[1])}/`);
+  const g = p.match(/^\/glossario\/([^/]+)\/?$/);
+  if (g && s.glossaryRedirects?.has(g[1])) return res.redirect(301, `/glossario/${s.glossaryRedirects.get(g[1])}/`);
   const file = s.files.get(p.slice(1) + 'index.html');
   if (file && m && req.method === 'GET') countView(req, s.ids.get(m[1]));
   if (file) return res.set('Cache-Control', 'public, max-age=0, must-revalidate').type('html').send(file);

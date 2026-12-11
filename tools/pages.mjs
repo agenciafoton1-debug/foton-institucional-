@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
+import {prepTerms, glossaryPages, articleTermsBox} from './glossary.mjs';
 
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 export const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -25,12 +26,13 @@ export function loadContent(CFG = {}){
 // título no Google: até ~60 caracteres aparece inteiro; acima disso, a marca sai do fim
 export const fitTitle = (t, brand = 'Blog da Fóton') => [`${t} · ${brand}`, `${t} · Fóton`].find(x => x.length <= 60) || t;
 
-// lê js/config.js e js/posts.js como o navegador leria
+// lê js/config.js, js/posts.js e js/glossario.js como o navegador leria
 export function loadFiles(){
   const sandbox = {window: {}};
-  vm.runInNewContext(read('js/config.js') + ';' + read('js/posts.js'), sandbox);
-  return {CFG: sandbox.window.FOTON, RAW_POSTS: sandbox.window.POSTS};
+  vm.runInNewContext(read('js/config.js') + ';' + read('js/posts.js') + ';' + (fs.existsSync(path.join(ROOT, 'js/glossario.js')) ? read('js/glossario.js') : ''), sandbox);
+  return {CFG: sandbox.window.FOTON, RAW_POSTS: sandbox.window.POSTS, RAW_GLOSSARY: sandbox.window.GLOSSARY || []};
 }
+export {prepTerms};
 
 export const PAGES = [
   {view: 'inicio', path: '', title: 'Agência de landing pages e tráfego pago · Fóton Publicidade', desc: 'Agência de landing pages, tráfego pago, Google Meu Negócio e hospedagem, com o contato chegando no seu WhatsApp.'},
@@ -52,9 +54,10 @@ const abs = (SITE, u) => /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? ''
  * @param {Array} o.POSTS artigos já preparados com R.prep, na ordem de exibição (mais novo primeiro)
  * @param {string} [o.TPL] modelo HTML (padrão: src/site.html)
  * @param {boolean} [o.rss] gera também rss.xml e o link para ele no <head>
+ * @param {Array} [o.TERMS] termos publicados do glossário, já preparados com prepTerms
  * @returns {Map<string,string>} caminho do arquivo -> conteúdo
  */
-export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false, AUTHORS = [], POPULAR = [], coverShare = false}){
+export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false, AUTHORS = [], POPULAR = [], TERMS = [], coverShare = false}){
   const SITE = (CFG.site || '').replace(/\/$/, '');
   const esc = R.esc;
   const ORG = {'@context': 'https://schema.org', '@type': 'Organization', name: CFG.nome || 'Fóton Publicidade', url: SITE + '/', logo: SITE + '/img/logo-foton.png'};
@@ -82,7 +85,7 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
   const shareImg = p => p && p.coverId ? {url: `${SITE}/media/${p.coverId}/compartilhar.jpg`, w: 1200, h: 630, alt: p.imgAlt || p.t}
     : p && coverShare ? {url: `${SITE}/${R.postUrl(p)}compartilhar.jpg`, w: 1200, h: 630, alt: p.t} : {url: SITE + '/img/og-foton.jpg', w: 1200, h: 630, alt: CFG.nome || 'Fóton Publicidade'};
 
-  function page({view, path: here, title, desc, articleHTML, jsonld, ogType, keepScripts, image, noindex, og}){
+  function page({view, path: here, title, desc, articleHTML, jsonld, ogType, keepScripts, image, noindex, og, bodyHTML, script}){
     let h = TPL;
     // só a seção desta página fica no HTML
     h = h.replace(/<!-- =+ [^\n]* =+ -->\n?/g, '');
@@ -90,6 +93,8 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
     h = h.replace('data-page="{{PAGE}}"', `data-page="${view}"`);
     if (articleHTML) h = h.replace('<!--ARTICLE-->', articleHTML);
     h = fill(h);
+    if (bodyHTML) h = h.replace('<!--GLOSSARY-->', bodyHTML);
+    if (script) h = h.replace('</body>', `<script src="${script}"></script>\n</body>`);
     if (view === 'blog') h = h.replace('<!--POSTS-->', POSTS.map((p, k) => R.postCard(p, k === 0)).join('')).replace('<!--POPULAR-->', R.popular(POPULAR));
     // links internos: #sobre -> sobre/ ; âncoras da própria página continuam na página
     h = h.replace(/href="#([a-z-]+)"/g, (m, id) => VIEWS.includes(id) ? `href="${PATH[id]}"` : `href="${here}#${id}"`);
@@ -114,7 +119,8 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
     const ld = [ORG, ...(jsonld || [])].map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
     h = h.replace('<meta charset="utf-8">', `<meta charset="utf-8">${depth ? `\n<base href="${'../'.repeat(depth)}">` : ''}`);
     const feed = rss ? `<link rel="alternate" type="application/rss+xml" title="Blog da Fóton" href="${SITE}/rss.xml">\n` : '';
-    h = h.replace('</head>', `${feed}${ld}\n</head>`);
+    const glCss = TERMS.length ? '<link rel="stylesheet" href="css/glossario.css">\n' : '';
+    h = h.replace('</head>', `${glCss}${feed}${ld}\n</head>`);
     // a animação do topo e a jornada só existem na página inicial
     if (!keepScripts) h = h.replace(/<script src="js\/(hero|story)\.js"><\/script>\n?/g, '');
     return `<!DOCTYPE html>\n<!-- Gerado por tools/pages.mjs. Edite src/site.html, js/posts.js ou js/config.js (ou os artigos pelo painel). -->\n` + h.replace(/^<!DOCTYPE html>\n?/, '');
@@ -136,7 +142,7 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
         {'@type': 'ListItem', position: 2, name: 'Blog', item: SITE + '/blog/'},
         {'@type': 'ListItem', position: 3, name: p.t, item: SITE + '/' + here}]},
     ];
-    return page({view: 'artigo', path: here, title: p.seoTitle || fitTitle(p.t), desc: p.seoDesc || p.e, ogType: 'article', jsonld: ld, og, articleHTML: R.article(p, opts.related || POSTS, SITE, POPULAR), noindex: opts.noindex});
+    return page({view: 'artigo', path: here, title: p.seoTitle || fitTitle(p.t), desc: p.seoDesc || p.e, ogType: 'article', jsonld: ld, og, articleHTML: R.article(p, opts.related || POSTS, SITE, POPULAR).replace('<aside class="art-cta">', articleTermsBox(p, TERMS, R) + '<aside class="art-cta">'), noindex: opts.noindex});
   }
 
   // página do autor: foto, cargo, bio, redes e a lista dos artigos dele
@@ -171,6 +177,11 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
     files.set(`blog/autor/${a.slug}/index.html`, authorPage(a));
     out.push({loc: `${SITE}/blog/autor/${a.slug}/`, pri: '0.5'});
   }
+
+  // glossário (docs/09-GLOSSARIO.md)
+  const gl = glossaryPages({page, TERMS, POSTS, SITE, R});
+  for (const [f, s] of gl.files) files.set(f, s);
+  out.push(...gl.urls);
 
   // página 404
   let nf = page({view: 'inicio', path: '', title: 'Página não encontrada · Fóton Publicidade', desc: 'Esta página não existe ou mudou de endereço.'});

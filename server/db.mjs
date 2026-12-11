@@ -57,7 +57,7 @@ export async function seedPosts(){
 
 // Mudança de banco: com MIGRATE_FROM_URL apontando para o banco antigo, copia tudo para o novo
 // (só se o novo ainda não tiver usuários). Depois de conferir, apague MIGRATE_FROM_URL.
-const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'lead_activities', 'audit_log', 'post_views', 'settings'];
+const TABLES = ['users', 'media', 'posts', 'post_revisions', 'slug_redirects', 'leads', 'lead_activities', 'audit_log', 'post_views', 'settings', 'glossary_terms', 'glossary_redirects'];
 export async function copyFromOld(){
   const from = process.env.MIGRATE_FROM_URL;
   if (!from) return;
