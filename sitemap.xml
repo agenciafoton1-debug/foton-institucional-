@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://foton.onrender.com/</loc><priority>1.0</priority></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url><loc>https://foton.onrender.com/</loc><lastmod>2026-12-09</lastmod><priority>1.0</priority></url>
   <url><loc>https://foton.onrender.com/sobre/</loc><priority>0.8</priority></url>
   <url><loc>https://foton.onrender.com/servicos/</loc><priority>0.8</priority></url>
   <url><loc>https://foton.onrender.com/planos/</loc><priority>0.8</priority></url>

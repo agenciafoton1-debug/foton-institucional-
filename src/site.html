@@ -18,12 +18,9 @@
 <meta property="og:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um topo animado em que a logo da Fóton se forma com partículas de luz. Também conhecido como landing page, site institucional ou blog corporativo.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- fontes sem travar a primeira pintura: o texto aparece na fonte do sistema e troca quando a fonte chega -->
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
+<!-- fontes servidas pelo próprio site: sem depender do Google Fonts e já pedidas no início -->
+<link rel="preload" href="fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body data-page="{{PAGE}}">
@@ -278,14 +275,14 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c.3 2 2.2 4 4.5 4.5l1-1 1.6.7c-.2 1.1-1 1.6-2 1.6-3 0-6-3-6-6 0-1 .5-1.8 1.6-2l.7 1.6z" class="fill"/></svg>
 </a>
 
-<script src="js/vendor/gsap.min.js"></script>
-<script src="js/vendor/ScrollTrigger.min.js"></script>
-<script src="js/config.js"></script>
-<script src="js/posts.js"></script>
-<script src="js/render.js"></script>
-<script src="js/app.js"></script>
-<script src="js/hero.js"></script>
-<script src="js/story.js"></script>
-<script src="js/motion.js"></script>
+<script src="js/vendor/gsap.min.js" defer></script>
+<script src="js/vendor/ScrollTrigger.min.js" defer></script>
+<script src="js/config.js" defer></script>
+<script src="js/posts.js" defer></script>
+<script src="js/render.js" defer></script>
+<script src="js/app.js" defer></script>
+<script src="js/hero.js" defer></script>
+<script src="js/story.js" defer></script>
+<script src="js/motion.js" defer></script>
 </body>
 </html>

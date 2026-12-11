@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
+import crypto from 'node:crypto';
 import {prepTerms, glossaryPages, articleTermsBox} from './glossary.mjs';
 
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -36,16 +37,25 @@ export {prepTerms};
 
 export const PAGES = [
   {view: 'inicio', path: '', title: 'Agência de landing pages e tráfego pago · Fóton Publicidade', desc: 'Agência de landing pages, tráfego pago, Google Meu Negócio e hospedagem, com o contato chegando no seu WhatsApp.'},
-  {view: 'sobre', path: 'sobre/', title: 'Sobre a Fóton · Fóton Publicidade', desc: 'Conheça a Fóton Publicidade: uma agência focada em fazer o telefone e o WhatsApp das empresas tocarem mais, com página, anúncios, Google e hospedagem.'},
+  {view: 'sobre', path: 'sobre/', title: 'Sobre a Fóton · Agência de marketing digital', desc: 'Conheça a Fóton Publicidade: uma agência focada em fazer o telefone e o WhatsApp das empresas tocarem mais, com página, anúncios, Google e hospedagem.'},
   {view: 'servicos', path: 'servicos/', title: 'Serviços: landing page, anúncios e Google · Fóton', desc: 'Quatro serviços que funcionam juntos: landing pages, tráfego pago no Google e no Meta, hospedagem com domínio e Google Meu Negócio.'},
-  {view: 'planos', path: 'planos/', title: 'Planos com setup e mensalidade · Fóton Publicidade', desc: 'Planos Presença, Crescimento e Aceleração: setup pago uma vez e mensalidade fixa, com o que está incluído em cada um.'},
+  {view: 'planos', path: 'planos/', title: 'Planos e preços: página, Google e anúncios · Fóton', desc: 'Planos Presença, Crescimento e Aceleração: setup pago uma vez e mensalidade fixa, com o que está incluído em cada um.'},
   {view: 'blog', path: 'blog/', title: 'Blog da Fóton · Guias de landing page, anúncios e Google', desc: 'Guias práticos sobre landing pages, tráfego pago, Google Meu Negócio e hospedagem, escritos para quem toca o próprio negócio.'},
-  {view: 'contato', path: 'contato/', title: 'Contato · Fóton Publicidade', desc: 'Fale com a Fóton pelo WhatsApp, e-mail ou formulário, conte o que sua empresa precisa e receba um orçamento de landing page, anúncios ou Google.'},
+  {view: 'contato', path: 'contato/', title: 'Contato e orçamento · Fóton Publicidade', desc: 'Fale com a Fóton pelo WhatsApp, e-mail ou formulário, conte o que sua empresa precisa e receba um orçamento de landing page, anúncios ou Google.'},
 ];
 const VIEWS = PAGES.map(p => p.view);
 const PATH = Object.fromEntries(PAGES.map(p => [p.view, p.path || './']));
 const xml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const abs = (SITE, u) => /^https?:/.test(u) ? u : SITE + (u.startsWith('/') ? '' : '/') + u;
+
+// versão dos arquivos css/js no endereço (?v=<hash>): muda quando o arquivo muda, então o navegador
+// pode guardar por um ano sem risco de mostrar versão velha (o servidor manda cache longo quando há ?v=)
+const verCache = new Map();
+export function ver(f){
+  if (!verCache.has(f)) { let v = ''; try { v = crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, f))).digest('hex').slice(0, 8); } catch {} verCache.set(f, v); }
+  return verCache.get(f);
+}
+const versioned = h => h.replace(/(href|src)="((?:css|js)\/[^"?#]+\.(?:css|js))"/g, (m, a, f) => f === 'js/posts.js' || !ver(f) ? m : `${a}="${f}?v=${ver(f)}"`);
 
 /**
  * Gera o site inteiro.
@@ -94,7 +104,7 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
     if (articleHTML) h = h.replace('<!--ARTICLE-->', articleHTML);
     h = fill(h);
     if (bodyHTML) h = h.replace('<!--GLOSSARY-->', bodyHTML);
-    if (script) h = h.replace('</body>', `<script src="${script}"></script>\n</body>`);
+    if (script) h = h.replace('</body>', `<script src="${script}" defer></script>\n</body>`);
     if (view === 'blog') h = h.replace('<!--POSTS-->', POSTS.map((p, k) => R.postCard(p, k === 0)).join('')).replace('<!--POPULAR-->', R.popular(POPULAR));
     // links internos: #sobre -> sobre/ ; âncoras da própria página continuam na página
     h = h.replace(/href="#([a-z-]+)"/g, (m, id) => VIEWS.includes(id) ? `href="${PATH[id]}"` : `href="${here}#${id}"`);
@@ -116,13 +126,16 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
     if (CFG.ga4) h = h.replace('</body>', `<script src="js/consent.js" data-ga="${esc(CFG.ga4)}" defer></script>\n</body>`);
     h = h.replace(/<meta name="claude:search"[^>]*>\n?/, '');
     if (noindex) h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex">');
+    // página indexável: idioma declarado e permissão para imagem grande e trecho completo no Google
+    else h = h.replace(/(<link rel="canonical" href="[^"]*">)/, `$1\n<link rel="alternate" hreflang="pt-BR" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${url}">\n<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">`);
     const ld = [ORG, ...(jsonld || [])].map(o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
     h = h.replace('<meta charset="utf-8">', `<meta charset="utf-8">${depth ? `\n<base href="${'../'.repeat(depth)}">` : ''}`);
     const feed = rss ? `<link rel="alternate" type="application/rss+xml" title="Blog da Fóton" href="${SITE}/rss.xml">\n` : '';
     const glCss = TERMS.length ? '<link rel="stylesheet" href="css/glossario.css">\n' : '';
     h = h.replace('</head>', `${glCss}${feed}${ld}\n</head>`);
     // a animação do topo e a jornada só existem na página inicial
-    if (!keepScripts) h = h.replace(/<script src="js\/(hero|story)\.js"><\/script>\n?/g, '');
+    if (!keepScripts) h = h.replace(/<script src="js\/(hero|story)\.js"( defer)?><\/script>\n?/g, '');
+    h = versioned(h);
     return `<!DOCTYPE html>\n<!-- Gerado por tools/pages.mjs. Edite src/site.html, js/posts.js ou js/config.js (ou os artigos pelo painel). -->\n` + h.replace(/^<!DOCTYPE html>\n?/, '');
   }
 
@@ -162,13 +175,18 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
 
   const out = [];
   for (const p of PAGES) {
-    const extra = p.view === 'inicio' ? [BIZ, WEBSITE] : p.view === 'servicos' ? [...SVCLD, ...(FAQLD ? [FAQLD] : []), crumb('Serviços', p.path)] : p.view === 'blog' ? [crumb('Blog', p.path), {'@context': 'https://schema.org', '@type': 'Blog', name: 'Blog da Fóton', url: SITE + '/blog/', blogPost: POSTS.map(x => ({'@type': 'BlogPosting', headline: x.t, url: SITE + '/' + R.postUrl(x), datePublished: x.iso}))}] : [crumb({sobre: 'Sobre nós', planos: 'Planos', contato: 'Contato'}[p.view] || p.title, p.path)];
+    const extra = p.view === 'inicio' ? [BIZ, WEBSITE] : p.view === 'servicos' ? [...SVCLD, ...(FAQLD ? [FAQLD] : []), crumb('Serviços', p.path)] : p.view === 'blog' ? [crumb('Blog', p.path), {'@context': 'https://schema.org', '@type': 'Blog', name: 'Blog da Fóton', url: SITE + '/blog/', inLanguage: 'pt-BR', publisher: {'@id': SITE + '/#empresa'}, blogPost: POSTS.map(x => ({'@type': 'BlogPosting', headline: x.t, url: SITE + '/' + R.postUrl(x), datePublished: x.iso_full || x.iso, ...(x.upd ? {dateModified: x.upd_full || x.upd} : {})}))}] : [crumb({sobre: 'Sobre nós', planos: 'Planos', contato: 'Contato'}[p.view] || p.title, p.path)];
+    // planos: cada pacote como oferta, com setup (uma vez) e mensalidade separados
+    if (p.view === 'planos' && C) extra.push({'@context': 'https://schema.org', '@type': 'OfferCatalog', name: 'Planos da Fóton Publicidade', url: SITE + '/planos/', itemListElement: C.PACKS.filter(k => k.setup && k.mes).map(k => ({'@type': 'Offer', name: 'Plano ' + k.t, description: k.p, url: SITE + '/planos/', priceCurrency: 'BRL', price: toNum(k.setup),
+      itemOffered: {'@type': 'Service', name: 'Plano ' + k.t, description: k.l.join('; '), provider: {'@id': SITE + '/#empresa'}},
+      priceSpecification: [{'@type': 'UnitPriceSpecification', name: 'Setup (pago uma vez)', price: toNum(k.setup), priceCurrency: 'BRL'},
+        {'@type': 'UnitPriceSpecification', name: 'Mensalidade', price: toNum(k.mes), priceCurrency: 'BRL', unitText: 'mês', referenceQuantity: {'@type': 'QuantitativeValue', value: 1, unitCode: 'MON'}}]}))});
     files.set((p.path || '') + 'index.html', page({...p, jsonld: extra, keepScripts: p.view === 'inicio'}));
-    out.push({loc: SITE + '/' + p.path, pri: p.view === 'inicio' ? '1.0' : '0.8', mod: p.view === 'blog' && POSTS[0] ? POSTS[0].upd || POSTS[0].iso : ''});
+    out.push({loc: SITE + '/' + p.path, pri: p.view === 'inicio' ? '1.0' : '0.8', mod: ['blog', 'inicio'].includes(p.view) && POSTS[0] ? POSTS.map(x => x.upd || x.iso).sort().pop() : ''});
   }
   for (const p of POSTS) {
     files.set(R.postUrl(p) + 'index.html', articlePage(p));
-    out.push({loc: SITE + '/' + R.postUrl(p), pri: '0.7', mod: p.upd || p.iso});
+    out.push({loc: SITE + '/' + R.postUrl(p), pri: '0.7', mod: p.upd || p.iso, img: p.coverId ? abs(SITE, p.img) : ''});
   }
 
   // página de autor só para quem tem artigo publicado
@@ -186,10 +204,10 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), rss = false,
   // página 404
   let nf = page({view: 'inicio', path: '', title: 'Página não encontrada · Fóton Publicidade', desc: 'Esta página não existe ou mudou de endereço.'});
   nf = nf.replace(/<section class="view" data-view="inicio">[\s\S]*?\n<\/section>/, `<section class="view" data-view="404"><div class="band page-head nf"><p class="mono kick">Erro 404</p><h1>Este fóton se perdeu.</h1><p class="lead">A página que você procurou não existe ou mudou de endereço.</p><div class="ctas"><a class="btn" href="/">Ir para o início</a><a class="btn btn-ghost" href="/blog/">Ver o blog</a></div></div></section>`)
-    .replace(/<link rel="canonical"[^>]*>\n?/, '<meta name="robots" content="noindex">\n').replace(/href="(?!https?:|mailto:|\/)([^"#][^"]*)"/g, 'href="/$1"').replace(/src="(?!https?:|\/)([^"]+)"/g, 'src="/$1"');
+    .replace(/<link rel="alternate" hreflang[^>]*>\n?/g, '').replace(/<meta name="robots" content="index[^>]*>\n?/, '').replace(/<link rel="canonical"[^>]*>\n?/, '<meta name="robots" content="noindex">\n').replace(/href="(?!https?:|mailto:|\/)([^"#][^"]*)"/g, 'href="/$1"').replace(/src="(?!https?:|\/)([^"]+)"/g, 'src="/$1"');
   files.set('404.html', nf);
 
-  files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${out.map(u => `  <url><loc>${u.loc}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ''}<priority>${u.pri}</priority></url>`).join('\n')}\n</urlset>\n`);
+  files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${out.map(u => `  <url><loc>${xml(u.loc)}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ''}<priority>${u.pri}</priority>${u.img ? `<image:image><image:loc>${xml(u.img)}</image:loc></image:image>` : ''}</url>`).join('\n')}\n</urlset>\n`);
   files.set('robots.txt', `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 
   if (rss) {

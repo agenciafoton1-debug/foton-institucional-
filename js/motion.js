@@ -45,7 +45,7 @@ document.querySelectorAll('.story-intro h2, .sec-head h2, .vision h2, .final-in 
 
 /* ---------- revelação das seções ---------- */
 const SEL = [
-  '.band:not(.hero):not(.cta-band):not(.vision):not(.final-cta):not(.story-intro):not(.services-sys) h2:not(.sr)', '.band:not(.hero) > .lead', '.head-row', '.page-head h1', '.page-head .lead',
+  '.band:not(.hero):not(.cta-band):not(.vision):not(.final-cta):not(.story-intro):not(.services-sys) h2:not(.sr)', '.band:not(.hero) > .lead', '.head-row',
   '.qcard', '.cards > *', '.packs > *', '.launch', '.pillars > *', '.mvv > *', '.team > *', '.faq details',
   '.split > *', '.channels > *', '.contact form', '.filters', '.search', '.cta-in > *', '.foot-in > *', '.sec-head > *', '.node', '.sys-more', '.vision-in > :not(svg)', '.final-in > *', '.story-intro > *'
 ].join(',');
@@ -71,9 +71,10 @@ const views = [...document.querySelectorAll('section.view')];
 function onRoute(){
   const v = views.find(x => !x.hidden);
   if (!v) return;
-  G.fromTo(v, {opacity: 0, y: 14}, {opacity: 1, y: 0, duration: .6, ease: 'power2.out', clearProps: 'transform,opacity'});
+  G.fromTo(v, {y: 14}, {y: 0, duration: .6, ease: 'power2.out', clearProps: 'transform'});
   const head = v.querySelector('.page-head');
-  if (head) G.from(head.children, {y: 22, opacity: 0, stagger: .08, duration: .8, delay: .05, clearProps: 'transform,opacity'});
+  // o título e o texto de abertura só deslizam (sem sumir): aparecem já no primeiro desenho da página
+  if (head) G.from(head.children, {y: 22, stagger: .08, duration: .8, delay: .05, clearProps: 'transform'});
   reveal(v);
 }
 addEventListener('foton:route', onRoute);

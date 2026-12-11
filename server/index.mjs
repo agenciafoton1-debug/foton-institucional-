@@ -118,14 +118,16 @@ app.use('/admin', (req, res, next) => {
 }, express.static(path.join(ROOT, 'admin'), {index: 'index.html'}));
 
 // ---------- arquivos do site ----------
-const statics = [['css', 'public, max-age=3600'], ['img', 'public, max-age=604800'], ['js/vendor', 'public, max-age=31536000, immutable']];
+const statics = [['css', 'public, max-age=3600'], ['img', 'public, max-age=604800'], ['fonts', 'public, max-age=31536000, immutable'], ['js/vendor', 'public, max-age=31536000, immutable']];
+// arquivo pedido com ?v=<hash> (as páginas sempre pedem assim): o hash muda quando o arquivo muda, então pode ficar um ano no cache
+const cacheFor = base => res => res.set('Cache-Control', res.req && res.req.query && res.req.query.v ? 'public, max-age=31536000, immutable' : base);
 // js/posts.js vem do banco
 app.get('/js/posts.js', wrap(async (req, res) => {
   const s = await site();
   res.set('Cache-Control', 'public, max-age=60').type('application/javascript').send(s.files.get('js/posts.js'));
 }));
-for (const [dir, cache] of statics) app.use('/' + dir, express.static(path.join(ROOT, dir), {setHeaders: r => r.set('Cache-Control', cache), fallthrough: false}));
-app.use('/js', express.static(path.join(ROOT, 'js'), {setHeaders: r => r.set('Cache-Control', 'public, max-age=3600'), fallthrough: false}));
+for (const [dir, cache] of statics) app.use('/' + dir, express.static(path.join(ROOT, dir), {setHeaders: cacheFor(cache), fallthrough: false}));
+app.use('/js', express.static(path.join(ROOT, 'js'), {setHeaders: cacheFor('public, max-age=3600'), fallthrough: false}));
 
 // ---------- páginas ----------
 const TYPES = {'.xml': 'application/xml', '.txt': 'text/plain', '.html': 'text/html'};
