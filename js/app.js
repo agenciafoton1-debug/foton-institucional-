@@ -141,9 +141,30 @@ if (list) {
 // artigo: copiar link
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy'); if (!b) return;
-  const done = () => { b.textContent = 'Link copiado'; setTimeout(() => b.textContent = 'Copiar link', 2000); };
+  const t = b.lastChild; // o texto vem depois do ícone
+  const done = () => { t.nodeValue = 'Link copiado'; setTimeout(() => t.nodeValue = 'Copiar link', 2000); };
   navigator.clipboard ? navigator.clipboard.writeText(b.dataset.url).then(done, done) : done();
 });
+
+// artigo: barra de leitura (o fóton percorre a linha) e índice que marca a seção atual
+const art = $('.art-body');
+if (art) {
+  const bar = $('.read-bar i');
+  const links = [...document.querySelectorAll('.toc a')];
+  const heads = links.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter(Boolean);
+  let tick = 0;
+  const upd = () => {
+    tick = 0;
+    const r = art.getBoundingClientRect(), total = r.height - innerHeight * .6;
+    const k = Math.max(0, Math.min(1, (innerHeight * .25 - r.top) / Math.max(1, total)));
+    if (bar) bar.style.transform = `scaleX(${k})`, bar.parentNode.style.setProperty('--k', k);
+    let cur = -1;
+    heads.forEach((h, i) => { if (h.getBoundingClientRect().top < innerHeight * .3) cur = i; });
+    links.forEach((a, i) => i === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+  };
+  addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(upd); }, {passive: true});
+  addEventListener('resize', upd); upd();
+}
 
 /* ================= Cabeçalho e menu ================= */
 const burger = $('#burger'), nav = $('#nav'), top = $('#top');

@@ -26,16 +26,14 @@ function splitWords(el){
 const hero = document.querySelector('.hero');
 if (hero) {
   const words = splitWords(hero.querySelector('h1'));
+  // o título entra enquanto as partículas ainda estão formando a logo (js/hero.js)
   const tl = G.timeline({delay: .15});
   tl.from('.top', {y: -24, opacity: 0, duration: .8})
-    .from(words, {yPercent: 110, rotate: 4, opacity: 0, duration: 1, stagger: .045, ease: 'expo.out'}, '-=.45')
+    .from(words, {yPercent: 110, rotate: 4, opacity: 0, duration: 1, stagger: .045, ease: 'expo.out'}, 1.2)
     .from('.hero .lead', {y: 18, opacity: 0, duration: .9}, '-=.7')
-    .from('.hero .ctas > *', {y: 16, opacity: 0, stagger: .08, duration: .7, clearProps: 'transform'}, '-=.6')
-    .from('.hero .stack', {opacity: 0, y: 8, duration: .6}, '-=.4')
-    .from('.hero .eyebrow', {opacity: 0, y: -10, duration: .7}, .2)
-    .from('#quantum', {opacity: 0, duration: 1.6, ease: 'power2.out'}, 0);
+    .from('.hero .ctas > *', {y: 16, opacity: 0, stagger: .08, duration: .7, clearProps: 'transform'}, '-=.6');
   // o fundo do topo afunda devagar quando a página desce
-  G.to('#quantum', {yPercent: 14, opacity: .55, ease: 'none', scrollTrigger: {trigger: hero, start: 'top top', end: 'bottom top', scrub: true}});
+  G.to('#photon', {yPercent: 14, opacity: .55, ease: 'none', scrollTrigger: {trigger: hero, start: 'top top', end: 'bottom top', scrub: true}});
   G.to('.hero-txt', {y: -40, opacity: .2, ease: 'none', scrollTrigger: {trigger: hero, start: 'center top+=30%', end: 'bottom top', scrub: true}});
 }
 
@@ -56,6 +54,8 @@ let made = [];
 function reveal(view){
   made.forEach(t => t.kill()); made = [];
   if (!view) return;
+  // no blog e no artigo o conteúdo já aparece pronto para ler: sem revelação bloco a bloco
+  if (view.dataset.view === 'blog' || view.dataset.view === 'artigo') return;
   const els = [...view.querySelectorAll(SEL)].filter(el => !el.closest('.story') && !el.closest('.hero'));
   G.set(els, {opacity: 0, y: 34});
   made = ST.batch(els, {

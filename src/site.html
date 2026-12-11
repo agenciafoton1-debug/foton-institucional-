@@ -17,7 +17,7 @@
 <meta property="og:url" content="https://foton.onrender.com/">
 <meta property="og:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um fundo animado de física quântica: átomo emitindo fótons, experimento da fenda dupla e partículas emaranhadas. Também conhecido como landing page, site institucional ou blog corporativo.">
+<meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um topo animado em que a logo da Fóton se forma com partículas de luz. Também conhecido como landing page, site institucional ou blog corporativo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -48,17 +48,18 @@
 <!-- ============ INÍCIO ============ -->
 <section class="view" data-view="inicio">
   <div class="hero band">
+    <div class="hero-word" aria-hidden="true"></div>
     <div class="hero-txt">
-            <h1>Sua próxima oportunidade começa com um fóton.</h1>
-      <p class="lead">Colocamos sua empresa no Google, criamos a página e os anúncios, e o cliente chega direto no seu WhatsApp.</p>
-      <div class="ctas">
-        <a class="btn" data-wa href="https://wa.me/5511955550100" target="_blank" rel="noopener">Quero atrair mais clientes</a>
-        <a class="btn btn-ghost" href="#story" data-scroll>Ver como funciona</a>
+      <h1>Sua próxima oportunidade começa com um fóton.</h1>
+      <div class="hero-side">
+        <p class="lead">Colocamos sua empresa no Google, criamos a página e os anúncios, e o cliente chega direto no seu WhatsApp.</p>
+        <div class="ctas">
+          <a class="btn" data-wa href="https://wa.me/5511955550100" target="_blank" rel="noopener">Quero atrair mais clientes</a>
+          <a class="btn btn-ghost" href="#story" data-scroll>Ver como funciona</a>
+        </div>
       </div>
-      <p class="stack mono">Landing pages · Tráfego pago · Google Meu Negócio · Hospedagem</p>
     </div>
-    <div class="hero-pic" aria-hidden="true"></div>
-    <canvas id="quantum" aria-hidden="true"></canvas>
+    <canvas id="photon" aria-hidden="true"></canvas>
   </div>
 
   <div class="band story-intro" id="metodologia">
@@ -194,15 +195,21 @@
 
 <!-- ============ BLOG ============ -->
 <section class="view" data-view="blog" hidden>
-  <div class="band page-head">
-    <h1>Blog</h1>
-    <p class="lead">Guias práticos sobre landing pages, anúncios, Google Meu Negócio e sites. Sem jargão, com exemplos e checklists prontos para usar.</p>
-    <div class="filters">
-      <label class="search"><span class="sr">Buscar artigos</span><input id="q" type="search" placeholder="Buscar artigos"></label>
-      <div class="chips" id="chips"></div>
+  <div class="band page-head blog-head">
+    <div>
+      <h1>Blog da Fóton</h1>
+      <p class="lead">Guias práticos sobre landing pages, anúncios, Google Meu Negócio e sites. Sem jargão, com exemplos e checklists prontos para usar.</p>
     </div>
   </div>
-  <div class="band"><p class="count mono" id="count" aria-live="polite"></p><div class="cards" id="post-list"><!--POSTS--></div><p class="empty" id="empty" hidden></p></div>
+  <div class="band blog-list">
+    <div class="filters" role="search">
+      <div class="chips" id="chips" aria-label="Filtrar por assunto"></div>
+      <label class="search"><span class="sr">Buscar artigos</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar artigos"></label>
+    </div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <div class="posts" id="post-list"><!--POSTS--></div>
+    <p class="empty" id="empty" hidden></p>
+  </div>
 </section>
 
 <!-- ============ ARTIGO ============ -->

@@ -16,28 +16,48 @@ function prep(list){
   });
 }
 
-// capa abstrata: fótons com rastro sobre degradê (não é foto de caso real)
-function cover(n){
-  const r = rnd(n * 97 + 11), cx = 40 + r()*240, cy = 30 + r()*90;
+// capa abstrata por assunto: o fóton da logo (esfera com rastro) encontra um desenho do tema.
+// Não é foto de caso real. Cada assunto tem seu desenho; a posição varia por artigo.
+const MOTIF = {
+  // um mapa com o pino e os anéis de alcance
+  'Google Meu Negócio': (r, x, y) => `<g fill="none" stroke="#9fbaff">${[18, 34, 52].map((k, i) => `<circle cx="${x}" cy="${y}" r="${k}" opacity="${(.5 - i * .14).toFixed(2)}"/>`).join('')}</g>
+    <path d="M${x} ${y + 4}c-9-12-14-19-14-26a14 14 0 0 1 28 0c0 7-5 14-14 26z" fill="#e6eeff"/><circle cx="${x}" cy="${y - 22}" r="5" fill="#3568fe"/>
+    <path d="M0 ${y + 40} Q120 ${y + 10} 320 ${y + 52}M0 ${y + 70} Q170 ${y + 40} 320 ${y + 84}" stroke="#6998ff" stroke-opacity=".25" fill="none"/>`,
+  // a página no celular com o botão aceso
+  'Landing pages': (r, x, y) => `<rect x="${x - 34}" y="${y - 56}" width="68" height="118" rx="12" fill="#0c1430" stroke="#6998ff" stroke-opacity=".6"/>
+    <rect x="${x - 24}" y="${y - 40}" width="40" height="6" rx="3" fill="#e6eeff" opacity=".9"/><rect x="${x - 24}" y="${y - 28}" width="48" height="4" rx="2" fill="#9aa0b4" opacity=".5"/><rect x="${x - 24}" y="${y - 20}" width="34" height="4" rx="2" fill="#9aa0b4" opacity=".5"/>
+    <rect x="${x - 24}" y="${y + 34}" width="48" height="12" rx="6" fill="url(#cg${r})"/>`,
+  // ondas de anúncio se espalhando a partir da fenda
+  'Tráfego pago': (r, x, y) => `<path d="M${x - 70} ${y - 60}V${y - 10}M${x - 70} ${y + 10}V${y + 60}" stroke="#9fbaff" stroke-width="3" opacity=".7"/>
+    <g fill="none" stroke="#6998ff">${[30, 58, 86, 114].map((k, i) => `<path d="M${x - 70} ${y - k * .9}A${k} ${k} 0 0 1 ${x - 70} ${y + k * .9}" opacity="${(.6 - i * .12).toFixed(2)}" transform="translate(${k * .35} 0)"/>`).join('')}</g>`,
+  // servidores empilhados com as luzes acesas
+  'Hospedagem': (r, x, y) => [0, 1, 2].map(i => `<rect x="${x - 44}" y="${y - 40 + i * 28}" width="88" height="22" rx="5" fill="#0c1430" stroke="#6998ff" stroke-opacity=".5"/><circle cx="${x - 32}" cy="${y - 29 + i * 28}" r="3" fill="${i === 1 ? '#25d366' : '#6998ff'}"/><rect x="${x - 2}" y="${y - 31 + i * 28}" width="34" height="4" rx="2" fill="#9aa0b4" opacity=".4"/>`).join(''),
+};
+function cover(n, cat){
+  const r = rnd(n * 97 + 11);
+  const m = MOTIF[cat];
+  const mx = Math.round(m ? 190 + r() * 60 : 160), my = Math.round(m ? 70 + r() * 14 : 75);
+  const cx = m ? 40 + r() * 70 : 70 + r() * 180, cy = 50 + r() * 34;
   let trail = '';
-  for (let k = 4; k > 0; k--) trail += `<circle cx="${(cx - k*16).toFixed(1)}" cy="${(cy + k*3).toFixed(1)}" r="${(3 + (4-k)*1.6).toFixed(1)}" fill="#6998ff" opacity="${(.12*(5-k)).toFixed(2)}"/>`;
+  for (let k = 3; k > 0; k--) trail += `<circle cx="${(cx - k * 13).toFixed(1)}" cy="${(cy + k * .6).toFixed(1)}" r="${(9 - k * 1.2).toFixed(1)}" fill="#6a63e8" opacity="${(.12 + (3 - k) * .07).toFixed(2)}"/>`;
   let dots = '';
-  for (let k = 0; k < 14; k++) dots += `<circle cx="${(r()*320).toFixed(1)}" cy="${(r()*150).toFixed(1)}" r="${(r()*1.4+.4).toFixed(2)}" fill="#fff" opacity="${(r()*.6+.2).toFixed(2)}"/>`;
-  return `<svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-    <defs><linearGradient id="cg${n}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe" stop-opacity=".55"/><stop offset="1" stop-color="#7542f3" stop-opacity=".75"/></linearGradient>
-    <radialGradient id="co${n}"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
-    <rect width="320" height="150" fill="#080d20"/>
-    <path d="M0 ${(150 - r()*40).toFixed(1)} Q160 ${(40 + r()*60).toFixed(1)} 320 ${(r()*50).toFixed(1)} V150 H0Z" fill="url(#cg${n})"/>
-    ${dots}${trail}<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="26" fill="url(#co${n})"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8" fill="#e6eeff"/></svg>`;
+  for (let k = 0; k < 16; k++) dots += `<circle cx="${(r() * 320).toFixed(1)}" cy="${(r() * 180).toFixed(1)}" r="${(r() * 1.2 + .3).toFixed(2)}" fill="#fff" opacity="${(r() * .5 + .15).toFixed(2)}"/>`;
+  return `<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="cg${n}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe"/><stop offset="1" stop-color="#7542f3"/></linearGradient>
+    <radialGradient id="cb${n}" cx="${(mx / 320).toFixed(2)}" cy=".45" r=".7"><stop offset="0" stop-color="#18245e"/><stop offset="1" stop-color="#070b1c"/></radialGradient>
+    <radialGradient id="co${n}"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff" stop-opacity=".5"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="180" fill="url(#cb${n})"/>${dots}
+    ${m ? m(n, mx, my) : `<path d="M0 ${(170 - r() * 30).toFixed(1)} Q160 ${(70 + r() * 50).toFixed(1)} 320 ${(40 + r() * 40).toFixed(1)} V180 H0Z" fill="url(#cg${n})" opacity=".55"/>`}
+    ${trail}<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="24" fill="url(#co${n})"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="8" fill="#6998ff"/><circle cx="${(cx - 2.5).toFixed(1)}" cy="${(cy - 2.5).toFixed(1)}" r="3" fill="#f2f6ff"/></svg>`;
 }
 
 // capa: foto enviada pelo painel (p.img) ou a arte abstrata gerada
-const coverOf = (p, eager) => p.img ? `<img src="${esc(p.img)}" alt="${esc(p.imgAlt || '')}"${eager ? '' : ' loading="lazy"'} decoding="async">` : cover(p.i + 1);
+const coverOf = (p, eager) => p.img ? `<img src="${esc(p.img)}" alt="${esc(p.imgAlt || '')}"${eager ? '' : ' loading="lazy"'} decoding="async">` : cover(p.i + 1, p.c);
 const postUrl = p => `blog/${p.s}/`;
-const postCard = (p, big, hn) => `<article class="card post${big ? ' feat' : ''}">
-  <div class="cover">${coverOf(p)}</div>
-  <div class="body"><span class="tag">${esc(p.c)}</span><${hn || 'h3'}><a class="stretch" href="${postUrl(p)}">${esc(p.t)}</a></${hn || 'h3'}><p>${esc(p.e)}</p>
-  <div class="meta more"><time datetime="${p.iso}">${esc(p.d)}</time><span>${p.m} min de leitura</span></div></div></article>`;
+const postCard = (p, big, hn) => `<article class="post${big ? ' feat' : ''}">
+  <div class="cover">${coverOf(p, big)}</div>
+  <div class="body"><span class="cat">${esc(p.c)}</span><${hn || (big ? 'h2' : 'h3')}><a class="stretch" href="${postUrl(p)}">${esc(p.t)}</a></${hn || (big ? 'h2' : 'h3')}><p>${esc(p.e)}</p>
+  <div class="meta"><time datetime="${p.iso}">${esc(p.d)}</time><span>${p.m} min de leitura</span></div></div></article>`;
 
 // corpo do artigo: conteúdo nosso, com <b> permitido; subtítulos ganham âncora para o índice
 const block = x => typeof x === 'string' ? `<p>${x}</p>`
@@ -48,7 +68,7 @@ const block = x => typeof x === 'string' ? `<p>${x}</p>`
 
 function related(p, posts){
   const r = posts.filter(x => x !== p).sort((a, b) => (b.c === p.c) - (a.c === p.c) || a.i - b.i).slice(0, 3);
-  return `<section class="related" aria-labelledby="rel-h"><h2 class="rel-h" id="rel-h">Leia também</h2><div class="cards rel">${r.map(x => postCard(x, false, 'h3')).join('')}</div></section>`;
+  return `<section class="related" aria-labelledby="rel-h"><h2 class="rel-h" id="rel-h">Leia também</h2><div class="posts rel">${r.map(x => postCard(x, false, 'h3')).join('')}</div></section>`;
 }
 
 // CTA contextual por categoria: convida a conversar sobre o assunto do texto, sem prometer resultado
@@ -69,8 +89,9 @@ function article(p, posts, site){
   const cta = CTA[p.c] || ['Quer aplicar isso na sua empresa?', 'Conte seu momento em uma conversa rápida.'];
   const share = encodeURIComponent(p.t + ' ' + url);
   return `<nav class="crumbs" aria-label="Você está em"><ol><li><a href="./">Início</a></li><li><a href="blog/">Blog</a></li><li><a href="blog/?cat=${encodeURIComponent(p.c)}">${esc(p.c)}</a></li><li aria-current="page">${esc(p.t)}</li></ol></nav>
+  <div class="read-bar" aria-hidden="true"><i></i></div>
   <header class="art-head">
-    <span class="tag">${esc(p.c)}</span><h1>${esc(p.t)}</h1>
+    <a class="cat" href="blog/?cat=${encodeURIComponent(p.c)}">${esc(p.c)}</a><h1>${esc(p.t)}</h1>
     <p class="dek">${esc(p.e)}</p>
     <div class="meta"><time datetime="${p.iso}">${esc(p.d)}</time>${p.upd && p.upd !== p.iso ? `<span>Atualizado em <time datetime="${p.upd}">${esc(p.updLabel || p.upd)}</time></span>` : ''}<span>${p.m} min de leitura</span><span>Por ${esc(p.autor || 'Fóton Publicidade')}</span></div>
   </header>
@@ -78,7 +99,7 @@ function article(p, posts, site){
   <div class="art-grid">
     ${heads.length >= 2 ? `<nav class="toc" aria-label="Neste artigo"><b>Neste artigo</b><ol>${heads.map(h => `<li><a href="${postUrl(p)}#${slugify(h.h)}">${strip(h.h)}</a></li>`).join('')}</ol></nav>` : '<span></span>'}
     <div class="art-body">${p.html != null ? htmlBody(p.html) : p.b.map(block).join('')}
-      <div class="share"><span>Compartilhar</span><a href="https://wa.me/?text=${share}" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}" target="_blank" rel="noopener">LinkedIn</a><button type="button" class="copy" data-url="${esc(url)}">Copiar link</button></div>
+      <div class="share"><span>Compartilhar</span><a href="https://wa.me/?text=${share}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/></svg>LinkedIn</a><button type="button" class="copy" data-url="${esc(url)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Copiar link</button></div>
       <aside class="art-cta"><h2>${esc(cta[0])}</h2><p>${esc(cta[1])}</p><a class="btn" href="contato/?assunto=${encodeURIComponent(p.c)}">Falar com a Fóton</a></aside>
     </div>
   </div>

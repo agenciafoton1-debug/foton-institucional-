@@ -1,394 +1,262 @@
-/* Fundo do hero: um pequeno laboratório quântico.
-   - Átomo (o fóton da logo no núcleo): elétrons saltam de órbita e emitem fótons (ΔE = hν)
-   - Fenda dupla: cada fóton viaja como pacote de onda, passa pelas duas fendas como onda
-     e colapsa num ponto do anteparo; os pontos formam franjas de interferência
-   - Par emaranhado: spins sempre opostos, que trocam juntos
-   - Equações flutuando, estrelas e partículas que reagem ao mouse; clique dispara uma rajada */
+/* Topo da página inicial: a logo da Fóton se monta com partículas de luz.
+   1. O fóton (a esfera azul da logo) entra pela esquerda deixando rastro e para no lugar do acento.
+   2. Ao chegar, ele solta as partículas, que voam em curva e formam "Foton" com as cores da própria logo.
+   3. Depois disso a logo fica viva: um feixe de luz atravessa as letras de tempos em tempos,
+      o mouse afasta as partículas e um clique ou toque espalha e reagrupa.
+   Os pontos saem da imagem img/logo-foton.png, então a forma é sempre a da marca.
+   Com "reduzir movimento", a logo aparece já montada e parada. */
 {
-const cv = document.getElementById('quantum');
-const spot = document.querySelector('.hero-pic');
-if (cv && spot && cv.getContext) {
+const cv = document.getElementById('photon');
+const box = document.querySelector('.hero-word');
+if (cv && box && cv.getContext) {
 const ctx = cv.getContext('2d');
 const hero = cv.parentElement;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const C = {blue:'#3568fe', violet:'#7542f3', glow:'#6998ff', white:'#eef2ff'};
-let W = 0, H = 0, dpr = 1, S = {x:0, y:0, w:0, h:0}, small = false, noScene = false;
-let seed = 42; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const mouse = {x:-1e4, y:-1e4, tx:-1e4, ty:-1e4, in:false};
-let px = 0, py = 0; // paralaxe suavizada
+const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-/* ---------- elementos da cena ---------- */
-let stars = [], eqs = [], photons = [], waves = [], hits = [], flashes = [], dust = [];
-const EQ = ['E = hν','λ = h / p','iℏ ∂ψ/∂t = Ĥψ','Δx · Δp ≥ ℏ/2','|ψ|²','⟨ψ|φ⟩','c = λν','p = h / λ','ψ(x,t)','|ψ⟩ = α|0⟩ + β|1⟩','E² = (pc)² + (mc²)²','ℏω'];
-const atom = {t:0, nextEmit:.6, jump:[], lv:[1, 1, 1], ex:null, pulse:0};
-let sparks = [];
-const pair = {t:0, flip:1, flash:0, next:2.5};
+// região das letras dentro da imagem da logo (1200 x 471): sem o "PUBLICIDADE"
+const CROP = {x: 50, y: 30, w: 1100, h: 310};
+// a esfera da logo e o rastro dela (coordenadas da imagem)
+const ORB = {x: 396, y: 84, r: 23};
+const isOrb = (x, y) => x > 285 && x < 440 && y < 140;
+
+let W = 0, H = 0, dpr = 1, scale = 1, ox = 0, oy = 0;
+let pts = [], stars = [], img = null, sample = null;
+let t0 = 0, last = 0, raf = 0, visible = true, phase = 'wait';
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const ptr = {x: -1e4, y: -1e4, on: false};
+const trail = [];
+let flash = 0, scanAt = 0;
+
+const INTRO = {orb: 1.5, spread: 1.0, fly: 1.25}; // segundos
+const ease = t => 1 - Math.pow(1 - t, 3);
+const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+// lê os pixels da logo uma vez: cada ponto aceso vira um alvo com a cor original
+function readLogo(){
+  const oc = document.createElement('canvas');
+  oc.width = CROP.w; oc.height = CROP.h;
+  const o = oc.getContext('2d', {willReadFrequently: true});
+  o.drawImage(img, -CROP.x, -CROP.y);
+  const d = o.getImageData(0, 0, CROP.w, CROP.h).data;
+  const out = [];
+  for (let y = 0; y < CROP.h; y += 2) for (let x = 0; x < CROP.w; x += 2) {
+    const i = (y * CROP.w + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+    if (r + g + b < 330 || isOrb(x + CROP.x, y + CROP.y)) continue;
+    out.push({x, y, r, g, b});
+  }
+  return out;
+}
 
 function layout(){
-  const r = hero.getBoundingClientRect(), q = spot.getBoundingClientRect();
+  const r = hero.getBoundingClientRect(), q = box.getBoundingClientRect();
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = r.width; H = r.height;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  small = W < 720;
-  // a cena principal ocupa o espaço reservado à direita (ou abaixo do texto no celular)
-  S = {x:q.left - r.left, y:q.top - r.top, w:q.width, h:q.height};
-  noScene = q.width < 2 || q.height < 2;
-  if (!small) { S.w = Math.min(S.w + (W - (S.x + S.w)) * .7, W - S.x); }
-  seed = 42;
-  stars = Array.from({length: small ? 70 : 150}, () => ({x:rnd()*W, y:rnd()*H, r:rnd()*1.3+.2, a:rnd()*.6+.15, p:rnd()*6.28, d:rnd()*.8+.2}));
-  eqs = Array.from({length: 0}, (_, i) => ({t:EQ[i % EQ.length], x:rnd()*W, y:rnd()*H, s:12 + rnd()*8, v:4 + rnd()*7, a:.06 + rnd()*.08, d:rnd()*.8+.2}));
-  dust = Array.from({length: small ? 18 : 40}, () => ({x:rnd()*W, y:rnd()*H, vx:(rnd()-.5)*8, vy:(rnd()-.5)*8}));
-  hits = []; photons = []; waves = []; flashes = []; sparks = [];
+  const bx = q.left - r.left, by = q.top - r.top;
+  scale = Math.min(q.width * .94 / CROP.w, q.height * .9 / CROP.h);
+  ox = bx + (q.width - CROP.w * scale) / 2;
+  oy = by + (q.height - CROP.h * scale) / 2;
+  seed = 7;
+  stars = Array.from({length: W < 720 ? 60 : 130}, () => ({x: rnd() * W, y: rnd() * H, s: rnd() * 1.2 + .3, a: rnd() * .5 + .12, p: rnd() * 6.3}));
+  if (!sample) return;
+  // densidade: menos partículas no celular, sempre com a letra legível
+  const max = W < 720 ? 1500 : 5200;
+  let step = 2;
+  while (sample.length / ((step / 2) ** 2) > max) step += 2;
+  const keep = sample.filter(p => p.x % step === 0 && p.y % step === 0);
+  const size = Math.max(1.1, Math.min(2.4, step * scale * .62));
+  const jit = step * scale * .8; // tira o aspecto de grade: cada ponto sai um pouco do lugar
+  const old = pts;
+  pts = keep.map((p, k) => {
+    const tx = ox + p.x * scale + (rnd() - .5) * jit, ty = oy + p.y * scale + (rnd() - .5) * jit;
+    const prev = old[k];
+    // cor em degraus (para desenhar em lotes); o branco ganha um leve tom azulado
+    const key = `${p.r >> 4},${p.g >> 4},${p.b >> 4}`;
+    return {tx, ty, x: prev ? prev.x : tx, y: prev ? prev.y : ty, vx: 0, vy: 0, s: size * (.75 + rnd() * .5),
+      key, col: `rgb(${p.r},${p.g},${Math.min(255, p.b + 6)})`, d: 0, f: 0, cx: 0, cy: 0, ph: rnd() * 6.3, sp: 0};
+  });
+  // trajetos da entrada: saem do fóton, fazem curva e pousam no lugar, da esquerda para a direita
+  const o = orbPos(), minX = ox, wordW = CROP.w * scale;
+  for (const p of pts) {
+    p.d = INTRO.orb - .1 + (p.tx - minX) / wordW * INTRO.spread + rnd() * .25;
+    p.f = INTRO.fly * (.8 + rnd() * .4);
+    const mx = (o.x + p.tx) / 2, my = (o.y + p.ty) / 2, a = rnd() * 6.3, k = (60 + rnd() * 160) * Math.max(.5, scale * 2);
+    p.cx = mx + Math.cos(a) * k; p.cy = my + Math.sin(a) * k - 60 * scale * 2;
+  }
+  if (reduce) draw(99);
 }
 
-/* geometria do experimento, relativa à cena */
-const G = () => {
-  const cx = S.x, cy = S.y + S.h * .52;
-  if (small) return {ax:S.x + S.w / 2, ay:S.y + S.h * .5, bx:1e5, sx:1e5, gap:0, top:S.y, bot:S.y + S.h, cy:S.y + S.h * .5};
-  return {
-    ax: cx + S.w * .14, ay: cy,                        // átomo (fonte)
-    bx: cx + S.w * .46,                                // barreira
-    gap: Math.max(26, S.h * .085),                     // meia distância entre fendas
-    sx: cx + S.w * .9,                                 // anteparo
-    top: S.y + S.h * .14, bot: S.y + S.h * .8,
-    cy
-  };
-};
+const orbPos = () => ({x: ox + (ORB.x - CROP.x) * scale, y: oy + (ORB.y - CROP.y) * scale, r: ORB.r * scale});
 
-/* distribuição de interferência: cos² modulado por envelope de difração */
-function sampleY(g){
-  const half = (g.bot - g.top) / 2;
-  for (let k = 0; k < 40; k++) {
-    const u = rnd() * 2 - 1;
-    const env = Math.pow(Math.sin(u * 2.2 + 1e-6) / (u * 2.2 + 1e-6), 2);
-    const I = Math.pow(Math.cos(u * Math.PI * 3.2), 2) * env;
-    if (rnd() < I) return g.cy + u * half * .92;
-  }
-  return g.cy;
+function drawOrb(x, y, r, glow){
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4.2);
+  g.addColorStop(0, `rgba(160,190,255,${.55 * glow})`);
+  g.addColorStop(.35, `rgba(105,152,255,${.22 * glow})`);
+  g.addColorStop(1, 'rgba(105,152,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4.2, 0, 6.3); ctx.fill();
+  const c = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+  c.addColorStop(0, '#f2f6ff'); c.addColorStop(.35, '#7fa6ff'); c.addColorStop(1, '#2f5cf0');
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.3); ctx.fill();
 }
 
-const R0 = () => Math.min(S.w, S.h) * (small ? .2 : .11);
-function epos(i, t){
-  const g = G(), R = R0() * atom.lv[i], rot = i * Math.PI / 3 + t * .05, a = t * (1.6 - i * .3) + i * 2;
-  const ex = Math.cos(a) * R * (1 + i * .18), ey = Math.sin(a) * R * .36;
-  return {x:g.ax + ex * Math.cos(rot) - ey * Math.sin(rot), y:g.ay + ex * Math.sin(rot) + ey * Math.cos(rot)};
-}
-// libera um fóton: no computador ele segue para a fenda dupla; no celular sai em qualquer direção
-function emit(burst, from){
-  const g = G(), o = from || {x:g.ax + 14, y:g.ay};
-  const ang = small ? Math.atan2(o.y - g.ay, o.x - g.ax) + (rnd() - .5) * .4 : 0;
-  atom.jump.push({o:-1, t:0});
-  atom.pulse = 1;
-  photons.push({x:o.x, y:o.y, t:0, ph:rnd()*6.28, lam: 7 + rnd()*4, hue:rnd(), ang, v:(small ? 90 : 170) * (burst ? 1.25 : 1)});
-}
-// rajada de partículas a partir de um toque ou clique
-function burst(x, y){
-  const n = small ? 34 : 60;
-  for (let k = 0; k < n; k++) {
-    const a = rnd() * 6.283, v = 60 + rnd() * (small ? 220 : 320);
-    sparks.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, r:.6 + rnd() * 2.2, t:0, life:.7 + rnd() * .9, c:rnd() < .55 ? 0 : 1});
-  }
-  sparks.push({ring:1, x, y, t:0, life:.8});
-}
-
-/* ---------- desenho ---------- */
-function glow(x, y, r, col, a){
-  const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-  gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = a; ctx.fillStyle = gr;
-  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
-}
-
-function drawBackground(t){
-  // estrelas com paralaxe
-  for (const s of stars) {
-    const a = s.a * (.6 + .4 * Math.sin(t * 1.3 + s.p));
-    ctx.globalAlpha = a; ctx.fillStyle = C.white;
-    ctx.beginPath(); ctx.arc(s.x + px * 14 * s.d, s.y + py * 10 * s.d, s.r, 0, 6.283); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // grade de espaço-tempo bem sutil, ondulando
-  ctx.strokeStyle = 'rgba(105,152,255,.05)'; ctx.lineWidth = 1;
-  const step = small ? 46 : 60;
-  for (let y = step / 2; y < H; y += step) {
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 20) {
-      const dx = x - mouse.x, dy = y - mouse.y, d2 = dx*dx + dy*dy;
-      const warp = mouse.in ? 900 / (d2 / 900 + 30) : 0;
-      const yy = y + Math.sin(x * .012 + t * .7 + y * .02) * 3 + warp;
-      x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy);
-    }
-    ctx.stroke();
-  }
-  // equações flutuando
-  ctx.textBaseline = 'middle';
-  for (const e of eqs) {
-    ctx.font = `500 ${e.s}px "JetBrains Mono", monospace`;
-    ctx.globalAlpha = e.a; ctx.fillStyle = C.glow;
-    ctx.fillText(e.t, e.x + px * 30 * e.d, e.y + py * 20 * e.d);
-  }
-  ctx.globalAlpha = 1;
-  // poeira de partículas atraída pelo cursor
-  for (const p of dust) {
-    ctx.fillStyle = 'rgba(169,194,255,.5)';
-    ctx.fillRect(p.x, p.y, 1.6, 1.6);
-  }
-}
-
-function drawAtom(t){
-  const g = G(), R = R0(), near = mouse.in ? Math.max(0, 1 - Math.hypot(mouse.x - g.ax, mouse.y - g.ay) / 360) : 0;
-  glow(g.ax, g.ay, R * 2.8, 'rgba(105,152,255,.42)', .8 + near * .2 + atom.pulse * .3);
-  glow(g.ax, g.ay, R * 1.6, 'rgba(117,66,243,.35)', .6 + atom.pulse * .4);
-  // três órbitas elípticas; a órbita excitada se abre e brilha antes do salto
-  for (let i = 0; i < 3; i++) {
-    const rot = i * Math.PI / 3 + t * .05, lv = atom.lv[i], hot = (lv - 1) / .32;
-    ctx.save(); ctx.translate(g.ax, g.ay); ctx.rotate(rot);
-    ctx.strokeStyle = `rgba(${Math.round(105 + hot * 95)},${Math.round(152 + hot * 63)},255,${.3 + hot * .5})`;
-    ctx.lineWidth = 1.1 + hot;
-    ctx.beginPath(); ctx.ellipse(0, 0, R * (1 + i * .18) * lv, R * .36 * lv, 0, 0, 6.283); ctx.stroke();
-    // rastro do elétron
-    const sp = 1.6 - i * .3, a = t * sp + i * 2, rx = R * (1 + i * .18) * lv, ry = R * .36 * lv;
-    for (let k = 1; k <= 7; k++) {
-      const b = a - k * .07;
-      ctx.globalAlpha = .45 * (1 - k / 8); ctx.fillStyle = k < 3 ? '#c9d6ff' : C.glow;
-      ctx.beginPath(); ctx.arc(Math.cos(b) * rx, Math.sin(b) * ry, 2.2 * (1 - k / 9), 0, 6.283); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    const ex = Math.cos(a) * rx, ey = Math.sin(a) * ry;
-    glow(ex, ey, 10 + hot * 6, 'rgba(117,66,243,.9)', 1);
-    ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(ex, ey, 2.4 + hot, 0, 6.283); ctx.fill();
-    ctx.restore();
-  }
-  // partículas pequenas orbitando perto do núcleo
-  for (let k = 0; k < 10; k++) {
-    const a = t * (.4 + k * .07) + k * 1.7, r = R * (.45 + (k % 4) * .12);
-    ctx.globalAlpha = .35; ctx.fillStyle = k % 2 ? C.glow : '#b49bff';
-    ctx.beginPath(); ctx.arc(g.ax + Math.cos(a) * r, g.ay + Math.sin(a) * r * .8, .9, 0, 6.283); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // núcleo com o F da Fóton
-  const nr = Math.max(13, R * .26) * (1 + atom.pulse * .12);
-  glow(g.ax, g.ay, nr * 2.4, 'rgba(160,185,255,.7)', .5 + atom.pulse * .5);
-  const gr = ctx.createRadialGradient(g.ax - nr * .35, g.ay - nr * .4, 1, g.ax, g.ay, nr);
-  gr.addColorStop(0, '#dfe7ff'); gr.addColorStop(.35, '#6f8fff'); gr.addColorStop(.75, C.blue); gr.addColorStop(1, C.violet);
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(g.ax, g.ay, nr, 0, 6.283); ctx.fill();
-  ctx.font = `700 ${Math.round(nr * 1.15)}px Sora, Inter, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillText('F', g.ax + nr * .04, g.ay + nr * .06);
-  ctx.textAlign = 'left';
-  // pulso do salto de energia + rótulo ΔE = hν
-  for (const j of atom.jump) {
-    ctx.globalAlpha = Math.max(0, 1 - j.t);
-    ctx.strokeStyle = C.glow; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(g.ax, g.ay, R * (.3 + j.t * 1.5), 0, 6.283); ctx.stroke();
-    if (!small) {
-      ctx.font = '500 12px "JetBrains Mono", monospace'; ctx.fillStyle = C.white;
-      ctx.fillText('ΔE = hν', g.ax - 26, g.ay - R * .75 - j.t * 22);
-    }
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawSparks(){
-  for (const p of sparks) {
-    const k = p.t / p.life;
-    if (p.ring) { ctx.globalAlpha = (1 - k) * .7; ctx.strokeStyle = '#c9d6ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y, 8 + k * 120, 0, 6.283); ctx.stroke(); continue; }
-    const a = (1 - k) * (1 - k);
-    glow(p.x, p.y, p.r * 5, p.c ? 'rgba(150,110,255,.9)' : 'rgba(130,170,255,.9)', a * .8);
-    ctx.globalAlpha = a; ctx.fillStyle = '#f0f4ff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * .7, 0, 6.283); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
-
-function drawSlit(t){
-  const g = G(), sw = 7;
-  // barreira com duas fendas
-  ctx.fillStyle = 'rgba(20,22,48,.95)';
-  ctx.strokeStyle = 'rgba(105,152,255,.55)'; ctx.lineWidth = 1;
-  const segs = [[g.top - 20, g.cy - g.gap - 6], [g.cy - g.gap + 6, g.cy + g.gap - 6], [g.cy + g.gap + 6, g.bot + 20]];
-  for (const [a, b] of segs) { ctx.fillRect(g.bx - sw / 2, a, sw, b - a); ctx.strokeRect(g.bx - sw / 2, a, sw, b - a); }
-  // anteparo
-  const sg = ctx.createLinearGradient(0, g.top, 0, g.bot);
-  sg.addColorStop(0, 'rgba(117,66,243,.15)'); sg.addColorStop(.5, 'rgba(105,152,255,.45)'); sg.addColorStop(1, 'rgba(117,66,243,.15)');
-  ctx.fillStyle = sg; ctx.fillRect(g.sx, g.top - 20, 3, g.bot - g.top + 40);
-  // frentes de onda circulares saindo das duas fendas (a onda passa pelas duas)
-  for (const w of waves) {
-    const a = Math.max(0, .55 * (1 - w.r / (g.sx - g.bx)));
-    ctx.strokeStyle = `rgba(105,152,255,${a})`; ctx.lineWidth = 1.4;
-    for (const sy of [g.cy - g.gap, g.cy + g.gap]) {
-      ctx.beginPath(); ctx.arc(g.bx, sy, w.r, -1.25, 1.25); ctx.stroke();
-    }
-  }
-  // impactos acumulados: o padrão de interferência aparece aos poucos
-  for (const h of hits) {
-    ctx.globalAlpha = h.a; ctx.fillStyle = h.c;
-    ctx.fillRect(g.sx - 2 - h.j, h.y, 2.2, 2.2);
-  }
-  ctx.globalAlpha = 1;
-  // colapsos: flash no ponto de detecção
-  for (const f of flashes) glow(g.sx, f.y, 16 + f.t * 30, 'rgba(200,215,255,.95)', Math.max(0, 1 - f.t * 1.6));
-  if (!small) {
-    ctx.font = '500 12px "Inter", sans-serif'; ctx.fillStyle = 'rgba(169,174,194,.55)';
-  }
-}
-
-function drawPhotons(){
-  for (const p of photons) {
-    // pacote de onda: senoide com envelope gaussiano e rastro
-    const len = 46, col = p.hue < .5 ? C.glow : '#9b7bff';
-    const fade = small ? Math.max(0, 1 - p.t / 2.4) : 1;
-    // só o ponto de luz, sem a cauda ondulada
-    ctx.save(); ctx.globalAlpha = fade; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, 6.283); ctx.fill(); ctx.restore();
-    glow(p.x, p.y, 14, 'rgba(169,194,255,.9)', .9 * fade);
-  }
-}
-
-function drawPair(t){
-  // par emaranhado: dois spins sempre opostos, ligados por um fio quântico
-  const y = S.y + S.h * .93, x0 = S.x + S.w * .28, x1 = S.x + S.w * .78;
-  const ya = y + Math.sin(t * .9) * 6, yb = y - Math.sin(t * .9) * 6;
-  ctx.setLineDash([3, 6]); ctx.lineDashOffset = -t * 30;
-  ctx.strokeStyle = `rgba(117,66,243,${.35 + pair.flash * .5})`; ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.moveTo(x0, ya);
-  ctx.bezierCurveTo(x0 + 80, ya - 30, x1 - 80, yb + 30, x1, yb); ctx.stroke();
-  ctx.setLineDash([]);
-  for (const [x, yy, up] of [[x0, ya, pair.flip > 0], [x1, yb, pair.flip < 0]]) {
-    glow(x, yy, 18 + pair.flash * 14, 'rgba(117,66,243,.8)', .9);
-    ctx.fillStyle = C.white; ctx.beginPath(); ctx.arc(x, yy, 4, 0, 6.283); ctx.fill();
-    ctx.strokeStyle = C.white; ctx.lineWidth = 2; ctx.beginPath();
-    const d = up ? -1 : 1;
-    ctx.moveTo(x, yy - 12 * d); ctx.lineTo(x, yy + 12 * d);
-    ctx.moveTo(x - 4, yy + 7 * d); ctx.lineTo(x, yy + 12 * d); ctx.lineTo(x + 4, yy + 7 * d); ctx.stroke();
-  }
-  if (!small) {
-    ctx.font = '500 12px "Inter", sans-serif'; ctx.fillStyle = 'rgba(169,174,194,.55)';
-    ctx.fillText('(|↑↓⟩ − |↓↑⟩) / √2', (x0 + x1) / 2 - 52, y - 26);
-  }
-}
-
-function drawCursor(){
-  if (!mouse.in) return;
-  glow(mouse.x, mouse.y, 70, 'rgba(105,152,255,.25)', 1);
-  ctx.strokeStyle = 'rgba(169,194,255,.35)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 18, 0, 6.283); ctx.stroke();
-}
-
-/* ---------- simulação ---------- */
-function step(dt, t){
-  const g = G();
-  mouse.x += (mouse.tx - mouse.x) * .15; mouse.y += (mouse.ty - mouse.y) * .15;
-  const tx = mouse.in ? (mouse.x / W - .5) : 0, ty = mouse.in ? (mouse.y / H - .5) : 0;
-  px += (tx - px) * .05; py += (ty - py) * .05;
-  for (const e of eqs) { e.y -= e.v * dt; if (e.y < -20) { e.y = H + 20; e.x = Math.random() * W; } }
-  for (const p of dust) {
-    if (mouse.in) { const dx = mouse.x - p.x, dy = mouse.y - p.y, d = Math.hypot(dx, dy) + 1; if (d < 220) { p.vx += dx / d * 40 * dt; p.vy += dy / d * 40 * dt; } }
-    p.vx *= .985; p.vy *= .985; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.x < 0) p.x += W; if (p.x > W) p.x -= W; if (p.y < 0) p.y += H; if (p.y > H) p.y -= H;
-  }
-  for (const p of sparks) { p.t += dt; if (!p.ring) { p.vx *= .955; p.vy *= .955; p.vy += 18 * dt; p.x += p.vx * dt; p.y += p.vy * dt; } }
-  sparks = sparks.filter(p => p.t < p.life);
-  if (noScene) return;
-  // salto quântico: o elétron sobe de nível (órbita se abre), volta e libera um fóton
-  atom.pulse = Math.max(0, atom.pulse - dt * 2.2);
-  if (!atom.ex) { atom.nextEmit -= dt; if (atom.nextEmit <= 0) atom.ex = {o:Math.floor(Math.random() * 3), t:0, fired:false}; }
-  else {
-    const e = atom.ex; e.t += dt;
-    if (e.t < .7) atom.lv[e.o] = 1 + .32 * (1 - Math.pow(1 - e.t / .7, 3));
-    else {
-      if (!e.fired) { e.fired = true; emit(false, epos(e.o, t)); }
-      atom.lv[e.o] = 1 + .32 * Math.pow(1 - Math.min(1, (e.t - .7) / .18), 2);
-      if (e.t > .95) { atom.lv[e.o] = 1; atom.ex = null; atom.nextEmit = small ? .9 + Math.random() * .8 : .35 + Math.random() * .45; }
-    }
-  }
-  for (const j of atom.jump) j.t += dt * 1.4;
-  atom.jump = atom.jump.filter(j => j.t < 1);
-  // fótons até a barreira; lá viram onda nas duas fendas
-  for (const p of photons) {
-    p.t += dt;
-    if (small) { p.x += Math.cos(p.ang) * p.v * dt; p.y += Math.sin(p.ang) * p.v * dt; if (p.t > 2.4) p.dead = true; continue; }
-    p.x += p.v * dt;
-    p.y += (g.cy - p.y) * .02;
-    if (mouse.in) { const dx = mouse.x - p.x, dy = mouse.y - p.y, d = Math.hypot(dx, dy); if (d < 140) p.y += dy / (d + 1) * 30 * dt; }
-    if (p.x >= g.bx) { p.dead = true; waves.push({r:0, v:p.v * 1.05}); }
-  }
-  photons = photons.filter(p => !p.dead);
-  // ondas chegam ao anteparo e colapsam num ponto
-  for (const w of waves) {
-    w.r += w.v * dt;
-    if (w.r >= g.sx - g.bx) {
-      w.dead = true;
-      const y = sampleY(g);
-      hits.push({y, a:.95, c:Math.random() < .5 ? C.glow : '#b49bff', j:Math.random() * 3});
-      flashes.push({y, t:0});
-    }
-  }
-  waves = waves.filter(w => !w.dead);
-  for (const f of flashes) f.t += dt;
-  flashes = flashes.filter(f => f.t < .7);
-  const cap = small ? 260 : 520;
-  if (hits.length > cap) hits.splice(0, hits.length - cap);
-  for (const h of hits) h.a = Math.max(.35, h.a - dt * .25);
-  // emaranhamento: os dois spins trocam ao mesmo tempo
-  pair.next -= dt; pair.flash = Math.max(0, pair.flash - dt * 1.5);
-  if (pair.next <= 0) { pair.flip *= -1; pair.flash = 1; pair.next = 2 + Math.random() * 2; }
-}
-
-function frame(t){
+function draw(t){
   ctx.clearRect(0, 0, W, H);
-  drawBackground(t);
-  if (!noScene) { if (!small) { drawSlit(t); /* sem o par emaranhado e a fórmula */ } drawPhotons(); drawAtom(t); }
-  drawSparks();
-  drawCursor();
+  // estrelas ao fundo
+  for (const s of stars) {
+    ctx.globalAlpha = s.a * (.65 + .35 * Math.sin(t * 1.3 + s.p));
+    ctx.fillStyle = '#cfd9ff'; ctx.fillRect(s.x, s.y, s.s, s.s);
+  }
+  ctx.globalAlpha = 1;
+  const o = orbPos();
+
+  // feixe que atravessa as letras de tempos em tempos
+  const wordW = CROP.w * scale;
+  let band = -1e4;
+  if (phase === 'live' && !reduce) {
+    const k = (t - scanAt) / 1.8;
+    if (k >= 0 && k <= 1) band = ox - 80 + easeIO(k) * (wordW + 160);
+    else if (k > 1) scanAt = t + 4.5 + rnd() * 2;
+  }
+
+  // partículas: agrupadas por cor para desenhar em poucos lotes
+  const groups = new Map(), bright = [];
+  for (const p of pts) {
+    let x = p.x, y = p.y;
+    if (phase === 'intro') {
+      const k = (t - p.d) / p.f;
+      if (k <= 0) continue;
+      if (k >= 1) { x = p.tx; y = p.ty; }
+      else {
+        const e = ease(k), u = 1 - e;
+        x = u * u * o.x + 2 * u * e * p.cx + e * e * p.tx;
+        y = u * u * o.y + 2 * u * e * p.cy + e * e * p.ty;
+      }
+      p.x = x; p.y = y;
+    }
+    const near = Math.abs(x - band) < 46;
+    if (near || p.sp > 0) { bright.push(p); continue; }
+    let g = groups.get(p.col); if (!g) groups.set(p.col, g = []); g.push(p);
+  }
+  for (const [col, list] of groups) {
+    ctx.fillStyle = col; ctx.globalAlpha = .9;
+    ctx.beginPath();
+    for (const p of list) ctx.rect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s);
+    ctx.fill();
+  }
+  if (bright.length) {
+    ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#9fbaff'; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    for (const p of bright) { const s = p.s * 1.35; ctx.rect(p.x - s / 2, p.y - s / 2, s, s); }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+
+  // o fóton: entra pela esquerda com rastro e pousa no acento
+  let px = o.x, py = o.y, glow = 1;
+  if (phase === 'intro') {
+    const k = Math.min(1, t / INTRO.orb), e = easeIO(k);
+    const sx = -40, sy = o.y + H * .18;
+    const cxp = (sx + o.x) / 2, cyp = o.y - H * .22;
+    px = (1 - e) * (1 - e) * sx + 2 * (1 - e) * e * cxp + e * e * o.x;
+    py = (1 - e) * (1 - e) * sy + 2 * (1 - e) * e * cyp + e * e * o.y;
+    glow = .7 + .3 * k;
+    trail.push({x: px, y: py}); if (trail.length > 26) trail.shift();
+    if (k >= 1 && !flash) flash = t;
+  } else if (!reduce) {
+    glow = .85 + .15 * Math.sin(t * 2.2);
+    if (trail.length) trail.shift();
+  }
+  for (let i = 0; i < trail.length; i++) {
+    const a = i / trail.length;
+    ctx.globalAlpha = a * .35; ctx.fillStyle = '#6998ff';
+    ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, o.r * (.3 + a * .7), 0, 6.3); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // o rastro fixo da logo: três sombras à esquerda da esfera
+  const settle = phase === 'intro' ? Math.max(0, Math.min(1, (t - INTRO.orb) / .6)) : 1;
+  for (let i = 3; i >= 1; i--) {
+    ctx.globalAlpha = settle * (.16 + (3 - i) * .07); ctx.fillStyle = '#6a63e8';
+    ctx.beginPath(); ctx.arc(o.x - i * o.r * 1.05, o.y + i * o.r * .02, o.r * (1 - i * .12), 0, 6.3); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  drawOrb(px, py, o.r, glow);
+  // anel de luz quando o fóton chega
+  if (flash) {
+    const k = (t - flash) / 1.1;
+    if (k < 1) {
+      ctx.globalAlpha = (1 - k) * .6; ctx.strokeStyle = '#9fbaff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (1.2 + k * 9), 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
 }
 
-/* pré-aquece o padrão para a tela já abrir com franjas visíveis */
-function warm(){
-  const g = G();
-  if (small) return;
-  for (let k = 0; k < 260; k++) hits.push({y:sampleY(g), a:.4, c:k % 2 ? C.glow : '#b49bff', j:rnd() * 3});
-  for (let k = 0; k < 3; k++) photons.push({x:g.ax + 20 + k * (g.bx - g.ax) / 3, y:g.ay, t:k, ph:k, lam:8 + k, hue:k / 3, v:150});
-  waves.push({r:(g.sx - g.bx) * .3, v:170}, {r:(g.sx - g.bx) * .7, v:170});
+function physics(dt, t){
+  const R = fine ? 90 : 0, R2 = R * R;
+  for (const p of pts) {
+    // leve respiração em volta do alvo
+    const hx = p.tx + Math.sin(t * 1.1 + p.ph) * .5, hy = p.ty + Math.cos(t * .9 + p.ph) * .5;
+    p.vx += (hx - p.x) * 38 * dt; p.vy += (hy - p.y) * 38 * dt;
+    if (ptr.on && R) {
+      const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy;
+      if (d2 < R2 && d2 > .01) { const d = Math.sqrt(d2), f = (1 - d / R) * 2600 * dt; p.vx += dx / d * f; p.vy += dy / d * f; }
+    }
+    const damp = Math.pow(.0009, dt);
+    p.vx *= damp; p.vy *= damp;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.sp > 0) p.sp -= dt; else if (rnd() < .0007) p.sp = .35;
+  }
 }
 
-/* ---------- ciclo ---------- */
-let last = 0, running = false, visible = true, raf = 0, clock = 0;
-function loop(now){
-  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += dt;
-  step(dt, clock); frame(clock);
-  raf = requestAnimationFrame(loop);
+function frame(now){
+  raf = 0;
+  if (!visible || document.hidden) return;
+  const t = (now - t0) / 1000, dt = Math.min(.033, (now - (last || now)) / 1000);
+  last = now;
+  if (phase === 'intro' && t > INTRO.orb + INTRO.spread + INTRO.fly * 1.3 + .3) {
+    phase = 'live'; scanAt = t + 1.2;
+    for (const p of pts) { p.x = p.tx; p.y = p.ty; p.vx = p.vy = 0; }
+  }
+  if (phase === 'live') physics(dt, t);
+  draw(t);
+  raf = requestAnimationFrame(frame);
 }
-function start(){ if (running || reduce) return; running = true; last = performance.now(); raf = requestAnimationFrame(loop); }
-function stop(){ running = false; cancelAnimationFrame(raf); }
-function sync(){ (visible && !document.hidden && hero.offsetParent !== null) ? start() : stop(); }
+const play = () => { if (!raf && !reduce && phase !== 'wait') { last = 0; raf = requestAnimationFrame(frame); } };
 
-function boot(){
-  layout(); warm();
-  if (reduce) { frame(1); return; }
-  sync();
+// clique ou toque: as partículas perto do ponto se espalham e voltam sozinhas
+function burst(x, y){
+  if (phase !== 'live') return;
+  for (const p of pts) {
+    const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
+    if (d < 240) { const f = (1 - d / 240) * 900; p.vx += dx / d * f + (rnd() - .5) * 120; p.vy += dy / d * f + (rnd() - .5) * 120; }
+  }
 }
-let lastW = 0, lastH = 0;
-const ro = new ResizeObserver(() => { const r = hero.getBoundingClientRect(); if (Math.abs(r.width - lastW) < 2 && Math.abs(r.height - lastH) < 2) return; lastW = r.width; lastH = r.height; layout(); warm(); if (reduce || !running) frame(clock || 1); });
-ro.observe(hero);
-const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; sync(); });
-io.observe(hero);
-document.addEventListener('visibilitychange', sync);
-addEventListener('hashchange', () => setTimeout(sync, 260));
+const local = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+hero.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const l = local(e); ptr.x = l.x; ptr.y = l.y; ptr.on = true; }, {passive: true});
+hero.addEventListener('pointerleave', () => { ptr.on = false; });
+hero.addEventListener('pointerdown', e => {
+  if (e.target.closest('a, button')) return;
+  const l = local(e); burst(l.x, l.y);
+}, {passive: true});
 
-hero.addEventListener('pointermove', e => {
-  const r = hero.getBoundingClientRect();
-  mouse.tx = e.clientX - r.left; mouse.ty = e.clientY - r.top;
-  if (!mouse.in) { mouse.x = mouse.tx; mouse.y = mouse.ty; }
-  mouse.in = e.pointerType === 'mouse';
-});
-hero.addEventListener('pointerleave', () => { mouse.in = false; });
-hero.addEventListener('click', e => {
-  if (e.target.closest('a,button') || reduce) return;
-  const r = hero.getBoundingClientRect();
-  burst(e.clientX - r.left, e.clientY - r.top);
-  if (!noScene) for (let k = 0; k < 4; k++) setTimeout(() => emit(true, epos(k % 3, clock)), k * 90);
-  start();
-});
+new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) play(); }).observe(hero);
+document.addEventListener('visibilitychange', play);
+let rt = 0;
+const relayout = () => { clearTimeout(rt); rt = setTimeout(() => { layout(); play(); }, 120); };
+new ResizeObserver(relayout).observe(hero);
 
-(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(boot, boot);
+img = new Image();
+img.decoding = 'async';
+img.onload = () => {
+  try { sample = readLogo(); } catch (e) { return; }
+  layout();
+  hero.classList.add('word-ready');
+  if (reduce) { phase = 'live'; draw(99); return; }
+  phase = 'intro'; t0 = performance.now(); play();
+};
+img.src = 'img/logo-foton.png';
 }
 }
