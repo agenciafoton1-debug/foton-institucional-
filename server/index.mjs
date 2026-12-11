@@ -73,7 +73,8 @@ app.use('/api', (req, res) => res.status(404).json({error: 'Rota não encontrada
 
 // ---------- imagens do banco ----------
 // imagem só é pública quando aparece num artigo publicado; as demais (rascunhos, agendados, biblioteca) só com login
-const usedByPublished = id => one(`select 1 from posts where status = 'published' and published_at <= now() and (cover_id = $1 or body_html like $2) limit 1`, [id, `%/media/${id}/%`]);
+// foto de autor com artigo publicado também é pública (página do autor e caixa no fim do artigo)
+const usedByPublished = id => one(`select 1 from posts where status = 'published' and published_at <= now() and (cover_id = $1 or body_html like $2 or author_id in (select u.id from users u where u.photo_id = $1)) limit 1`, [id, `%/media/${id}/%`]);
 // versão para compartilhar (WhatsApp, LinkedIn, Facebook): JPG 1200x630 recortado da capa, gerado uma vez e guardado em memória
 const shareCache = new Map();
 app.get('/media/:id/compartilhar.jpg', wrap(session), wrap(async (req, res) => {
