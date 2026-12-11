@@ -606,7 +606,8 @@ a.cat:hover{text-decoration:underline}
 .share span{font-size:14px;color:#8d98bb;margin-right:6px}
 .share a,.share button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);background:none;color:#dbe3ff;border-radius:999px;text-decoration:none;font:500 14px Inter,sans-serif;cursor:pointer;transition:border-color .2s,color .2s}
 .share svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.share a:hover,.share button:hover{border-color:var(--glow);color:#fff}
+.art-body .share a{color:#dbe3ff}
+.share a:hover,.share button:hover,.art-body .share a:hover{border-color:var(--glow);color:#fff}
 .art-cta{position:relative;overflow:hidden;margin:36px 0 0;padding:clamp(24px,3vw,36px);border-radius:22px;background:radial-gradient(circle at 92% 18%,rgba(105,152,255,.28),transparent 34%),linear-gradient(160deg,#0f1a45,var(--night2));border:1px solid rgba(105,152,255,.22)}
 .art-cta::before{content:"";position:absolute;right:28px;top:26px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f2f6ff,#7fa6ff 40%,#2f5cf0);box-shadow:0 0 24px #6998ff,-22px 1px 0 -3px rgba(106,99,232,.35),-40px 2px 0 -5px rgba(106,99,232,.2)}
 .art-cta h2{margin:0 0 8px;font-size:clamp(22px,2.2vw,28px);max-width:18em;padding-right:60px}
