@@ -27,9 +27,13 @@
 <meta name="twitter:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- fontes sem travar a primeira pintura: o texto aparece na fonte do sistema e troca quando a fonte chega -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="css/style.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Fóton Publicidade","url":"https://foton.onrender.com/","logo":"https://foton.onrender.com/img/logo-foton.png"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Início","item":"https://foton.onrender.com/"},{"@type":"ListItem","position":2,"name":"Sobre nós","item":"https://foton.onrender.com/sobre/"}]}</script>
 </head>
 <body data-page="sobre">
 
@@ -37,7 +41,7 @@
 
 <header class="top" id="top">
   <div class="top-in">
-    <a class="logo" href="./" aria-label="Fóton Publicidade, página inicial"><img src="img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+    <a class="logo" href="./" aria-label="Fóton Publicidade, página inicial"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
     <button class="burger" id="burger" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span><span></span></button>
     <nav id="nav" aria-label="Principal">
       <a href="./" data-nav="inicio">Início</a>
@@ -84,7 +88,31 @@
   </div>
   <div class="band">
     <h2>Equipe</h2>
-    <div class="team" id="team"></div>
+    <div class="team" id="team"><div class="person"><div class="ph"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="cg40" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe"/><stop offset="1" stop-color="#7542f3"/></linearGradient>
+    <radialGradient id="cb40" cx="0.50" cy=".45" r=".7"><stop offset="0" stop-color="#18245e"/><stop offset="1" stop-color="#070b1c"/></radialGradient>
+    <radialGradient id="co40"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff" stop-opacity=".5"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="180" fill="url(#cb40)"/><circle cx="19.3" cy="109.4" r="1.50" fill="#fff" opacity="0.64"/><circle cx="16.2" cy="83.3" r="0.47" fill="#fff" opacity="0.60"/><circle cx="66.1" cy="8.8" r="0.64" fill="#fff" opacity="0.41"/><circle cx="6.2" cy="11.4" r="0.83" fill="#fff" opacity="0.63"/><circle cx="278.5" cy="15.0" r="0.83" fill="#fff" opacity="0.27"/><circle cx="226.6" cy="59.1" r="0.82" fill="#fff" opacity="0.29"/><circle cx="267.3" cy="71.8" r="1.08" fill="#fff" opacity="0.32"/><circle cx="18.7" cy="128.3" r="0.55" fill="#fff" opacity="0.49"/><circle cx="30.3" cy="28.7" r="1.02" fill="#fff" opacity="0.25"/><circle cx="40.5" cy="95.9" r="0.57" fill="#fff" opacity="0.20"/><circle cx="278.9" cy="55.4" r="0.37" fill="#fff" opacity="0.56"/><circle cx="221.0" cy="71.2" r="0.44" fill="#fff" opacity="0.19"/><circle cx="138.0" cy="153.8" r="0.52" fill="#fff" opacity="0.48"/><circle cx="288.0" cy="158.3" r="0.35" fill="#fff" opacity="0.54"/><circle cx="233.2" cy="118.0" r="0.31" fill="#fff" opacity="0.20"/><circle cx="285.4" cy="64.3" r="0.33" fill="#fff" opacity="0.18"/>
+    <path d="M0 153.0 Q160 72.1 320 70.0 V180 H0Z" fill="url(#cg40)" opacity=".55"/>
+    <circle cx="36.5" cy="79.5" r="5.4" fill="#6a63e8" opacity="0.12"/><circle cx="49.5" cy="78.9" r="6.6" fill="#6a63e8" opacity="0.19"/><circle cx="62.5" cy="78.3" r="7.8" fill="#6a63e8" opacity="0.26"/><circle cx="75.5" cy="77.7" r="24" fill="url(#co40)"/><circle cx="75.5" cy="77.7" r="8" fill="#6998ff"/><circle cx="73.0" cy="75.2" r="3" fill="#f2f6ff"/></svg></div><b>Atendimento e estratégia</b><span>Seu ponto de contato do briefing ao relatório.</span></div><div class="person"><div class="ph"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="cg41" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe"/><stop offset="1" stop-color="#7542f3"/></linearGradient>
+    <radialGradient id="cb41" cx="0.50" cy=".45" r=".7"><stop offset="0" stop-color="#18245e"/><stop offset="1" stop-color="#070b1c"/></radialGradient>
+    <radialGradient id="co41"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff" stop-opacity=".5"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="180" fill="url(#cb41)"/><circle cx="113.3" cy="17.4" r="1.11" fill="#fff" opacity="0.25"/><circle cx="196.5" cy="56.2" r="0.34" fill="#fff" opacity="0.43"/><circle cx="130.0" cy="77.8" r="1.37" fill="#fff" opacity="0.59"/><circle cx="65.6" cy="80.0" r="0.95" fill="#fff" opacity="0.50"/><circle cx="19.7" cy="102.0" r="1.42" fill="#fff" opacity="0.57"/><circle cx="268.4" cy="104.5" r="0.92" fill="#fff" opacity="0.35"/><circle cx="241.9" cy="149.2" r="0.31" fill="#fff" opacity="0.32"/><circle cx="115.0" cy="116.2" r="1.10" fill="#fff" opacity="0.29"/><circle cx="158.3" cy="179.7" r="1.46" fill="#fff" opacity="0.43"/><circle cx="82.3" cy="174.7" r="0.53" fill="#fff" opacity="0.36"/><circle cx="310.3" cy="69.0" r="0.61" fill="#fff" opacity="0.59"/><circle cx="307.0" cy="38.2" r="0.98" fill="#fff" opacity="0.35"/><circle cx="250.0" cy="35.0" r="0.59" fill="#fff" opacity="0.31"/><circle cx="239.6" cy="5.5" r="0.58" fill="#fff" opacity="0.58"/><circle cx="295.0" cy="95.5" r="1.21" fill="#fff" opacity="0.17"/><circle cx="311.2" cy="54.6" r="1.17" fill="#fff" opacity="0.64"/>
+    <path d="M0 158.5 Q160 112.1 320 67.4 V180 H0Z" fill="url(#cg41)" opacity=".55"/>
+    <circle cx="36.6" cy="71.3" r="5.4" fill="#6a63e8" opacity="0.12"/><circle cx="49.6" cy="70.7" r="6.6" fill="#6a63e8" opacity="0.19"/><circle cx="62.6" cy="70.1" r="7.8" fill="#6a63e8" opacity="0.26"/><circle cx="75.6" cy="69.5" r="24" fill="url(#co41)"/><circle cx="75.6" cy="69.5" r="8" fill="#6998ff"/><circle cx="73.1" cy="67.0" r="3" fill="#f2f6ff"/></svg></div><b>Criação e design</b><span>Conceitos, artes e identidade visual.</span></div><div class="person"><div class="ph"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="cg42" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe"/><stop offset="1" stop-color="#7542f3"/></linearGradient>
+    <radialGradient id="cb42" cx="0.50" cy=".45" r=".7"><stop offset="0" stop-color="#18245e"/><stop offset="1" stop-color="#070b1c"/></radialGradient>
+    <radialGradient id="co42"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff" stop-opacity=".5"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="180" fill="url(#cb42)"/><circle cx="207.3" cy="105.4" r="0.72" fill="#fff" opacity="0.37"/><circle cx="56.7" cy="29.2" r="1.41" fill="#fff" opacity="0.26"/><circle cx="193.9" cy="146.9" r="0.89" fill="#fff" opacity="0.26"/><circle cx="125.0" cy="148.6" r="1.07" fill="#fff" opacity="0.37"/><circle cx="80.9" cy="9.1" r="0.82" fill="#fff" opacity="0.38"/><circle cx="310.3" cy="150.0" r="1.01" fill="#fff" opacity="0.40"/><circle cx="216.5" cy="46.6" r="0.73" fill="#fff" opacity="0.33"/><circle cx="211.4" cy="104.2" r="0.44" fill="#fff" opacity="0.60"/><circle cx="286.2" cy="150.6" r="0.69" fill="#fff" opacity="0.62"/><circle cx="124.1" cy="73.5" r="0.48" fill="#fff" opacity="0.51"/><circle cx="21.7" cy="82.5" r="0.84" fill="#fff" opacity="0.61"/><circle cx="72.9" cy="5.2" r="0.32" fill="#fff" opacity="0.52"/><circle cx="42.0" cy="96.2" r="0.67" fill="#fff" opacity="0.65"/><circle cx="191.2" cy="32.7" r="0.81" fill="#fff" opacity="0.61"/><circle cx="36.8" cy="73.0" r="0.91" fill="#fff" opacity="0.64"/><circle cx="16.9" cy="44.9" r="0.82" fill="#fff" opacity="0.60"/>
+    <path d="M0 164.0 Q160 102.2 320 64.7 V180 H0Z" fill="url(#cg42)" opacity=".55"/>
+    <circle cx="36.8" cy="63.1" r="5.4" fill="#6a63e8" opacity="0.12"/><circle cx="49.8" cy="62.5" r="6.6" fill="#6a63e8" opacity="0.19"/><circle cx="62.8" cy="61.9" r="7.8" fill="#6a63e8" opacity="0.26"/><circle cx="75.8" cy="61.3" r="24" fill="url(#co42)"/><circle cx="75.8" cy="61.3" r="8" fill="#6998ff"/><circle cx="73.3" cy="58.8" r="3" fill="#f2f6ff"/></svg></div><b>Mídia e tráfego</b><span>Campanhas pagas, testes e métricas.</span></div><div class="person"><div class="ph"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="cg43" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3568fe"/><stop offset="1" stop-color="#7542f3"/></linearGradient>
+    <radialGradient id="cb43" cx="0.50" cy=".45" r=".7"><stop offset="0" stop-color="#18245e"/><stop offset="1" stop-color="#070b1c"/></radialGradient>
+    <radialGradient id="co43"><stop offset="0" stop-color="#cfe0ff"/><stop offset=".45" stop-color="#6998ff" stop-opacity=".5"/><stop offset="1" stop-color="#3568fe" stop-opacity="0"/></radialGradient></defs>
+    <rect width="320" height="180" fill="url(#cb43)"/><circle cx="301.3" cy="13.5" r="0.34" fill="#fff" opacity="0.49"/><circle cx="237.0" cy="2.2" r="1.28" fill="#fff" opacity="0.59"/><circle cx="257.8" cy="35.9" r="0.42" fill="#fff" opacity="0.44"/><circle cx="184.5" cy="37.1" r="1.20" fill="#fff" opacity="0.25"/><circle cx="142.2" cy="96.2" r="1.41" fill="#fff" opacity="0.19"/><circle cx="32.1" cy="15.4" r="1.10" fill="#fff" opacity="0.46"/><circle cx="191.1" cy="124.0" r="1.15" fill="#fff" opacity="0.34"/><circle cx="307.7" cy="92.2" r="0.99" fill="#fff" opacity="0.40"/><circle cx="94.2" cy="121.6" r="1.13" fill="#fff" opacity="0.30"/><circle cx="165.9" cy="152.3" r="0.44" fill="#fff" opacity="0.16"/><circle cx="53.1" cy="96.1" r="1.08" fill="#fff" opacity="0.64"/><circle cx="158.8" cy="152.1" r="0.87" fill="#fff" opacity="0.19"/><circle cx="154.0" cy="157.4" r="0.75" fill="#fff" opacity="0.48"/><circle cx="142.8" cy="60.0" r="1.04" fill="#fff" opacity="0.65"/><circle cx="98.6" cy="50.4" r="0.61" fill="#fff" opacity="0.61"/><circle cx="42.6" cy="35.2" r="0.46" fill="#fff" opacity="0.56"/>
+    <path d="M0 169.5 Q160 92.2 320 62.0 V180 H0Z" fill="url(#cg43)" opacity=".55"/>
+    <circle cx="36.9" cy="54.9" r="5.4" fill="#6a63e8" opacity="0.12"/><circle cx="49.9" cy="54.3" r="6.6" fill="#6a63e8" opacity="0.19"/><circle cx="62.9" cy="53.7" r="7.8" fill="#6a63e8" opacity="0.26"/><circle cx="75.9" cy="53.1" r="24" fill="url(#co43)"/><circle cx="75.9" cy="53.1" r="8" fill="#6998ff"/><circle cx="73.4" cy="50.6" r="3" fill="#f2f6ff"/></svg></div><b>Social media e vídeo</b><span>Conteúdo, roteiros e edição.</span></div></div>
   </div>
   <div class="band cta-band"><div class="cta-in"><h2>Quer trabalhar com a gente?</h2><div class="ctas"><a class="btn btn-light" href="contato/">Fale conosco</a></div></div></div>
 </section>
@@ -99,7 +127,7 @@
 <footer class="foot band">
   <div class="foot-in">
     <div>
-      <a class="logo" href="./"><img src="img/logo-foton.png" alt="Fóton Publicidade" width="102" height="40"></a>
+      <a class="logo" href="./"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
       <p>Landing pages, tráfego pago, hospedagem e Google Meu Negócio.</p>
     </div>
     <nav aria-label="Rodapé">
