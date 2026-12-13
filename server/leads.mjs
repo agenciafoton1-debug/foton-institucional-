@@ -55,7 +55,12 @@ export async function createLead(req, res){
   if (b.el != null ? Number(b.el) < 2500 : b.t && Date.now() - Number(b.t) < 2500) return res.json({ok: true});
   if (!rateLimit('lead:' + req.ip, 5, 10 * 60_000)) return res.status(429).json({error: 'Recebemos várias mensagens seguidas. Tente de novo em alguns minutos ou chame no WhatsApp.'});
   const lead = {name: clip(b.nome, 120), email: clip(b.email, 200).toLowerCase(), phone: clip(b.tel, 40), subject: clip(b.assunto, 120), message: clip(b.msg, 5000), page: clip(b.page, 300)};
-  if (!lead.name || !EMAIL.test(lead.email) || !lead.message) return res.status(400).json({error: 'Preencha nome, e-mail válido e mensagem.'});
+  // "Falar com a Fóton": só o nome e o interesse; a conversa continua no WhatsApp com a mensagem pronta
+  const conversa = b.canal === 'conversa';
+  if (conversa) {
+    if (!lead.name) return res.status(400).json({error: 'Preencha seu nome.'});
+    if (lead.email && !EMAIL.test(lead.email)) return res.status(400).json({error: 'E-mail inválido.'});
+  } else if (!lead.name || !EMAIL.test(lead.email) || !lead.message) return res.status(400).json({error: 'Preencha nome, e-mail válido e mensagem.'});
   const ipHash = crypto.createHash('sha256').update((process.env.SESSION_SECRET || 'foton') + req.ip).digest('hex').slice(0, 16);
   const plan = (lead.subject.match(/^Plano (.+)$/) || [])[1] || '';
   const row = await one(`insert into leads (name, email, phone, subject, message, page, ip_hash, user_agent, plan, source) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,'site') returning id`,

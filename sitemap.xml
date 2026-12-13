@@ -1,42 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url><loc>https://foton.onrender.com/</loc><lastmod>2026-12-09</lastmod><priority>1.0</priority></url>
-  <url><loc>https://foton.onrender.com/sobre/</loc><priority>0.8</priority></url>
-  <url><loc>https://foton.onrender.com/servicos/</loc><priority>0.8</priority></url>
-  <url><loc>https://foton.onrender.com/planos/</loc><priority>0.8</priority></url>
-  <url><loc>https://foton.onrender.com/blog/</loc><lastmod>2026-12-09</lastmod><priority>0.8</priority></url>
-  <url><loc>https://foton.onrender.com/contato/</loc><priority>0.8</priority></url>
-  <url><loc>https://foton.onrender.com/blog/landing-page-que-converte/</loc><lastmod>2026-12-09</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/google-meu-negocio-guia/</loc><lastmod>2026-12-02</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/quanto-investir-em-anuncios/</loc><lastmod>2026-11-25</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/google-ads-ou-meta-ads/</loc><lastmod>2026-11-18</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/avaliacoes-no-google/</loc><lastmod>2026-11-11</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/hospedagem-o-que-considerar/</loc><lastmod>2026-11-04</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/site-lento-perde-cliente/</loc><lastmod>2026-10-28</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/titulos-de-anuncio/</loc><lastmod>2026-10-21</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/metricas-que-importam/</loc><lastmod>2026-10-14</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/blog/bastidores-da-foton/</loc><lastmod>2026-10-07</lastmod><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/</loc><priority>0.7</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/cpc/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/cpm/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/cta/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/ctr/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/custo-por-lead/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/dominio/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/google-ads/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/google-meu-negocio/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/hospedagem/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/landing-page/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/lead/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/meta-ads/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/palavra-chave/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/pixel/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/publico-alvo/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/remarketing/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/roas/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/seo/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/ssl/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/taxa-de-conversao/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/trafego-organico/</loc><priority>0.6</priority></url>
-  <url><loc>https://foton.onrender.com/glossario/trafego-pago/</loc><priority>0.6</priority></url>
+  <url><loc>https://foton.onrender.com/privacidade/</loc><priority>0.8</priority></url>
 </urlset>

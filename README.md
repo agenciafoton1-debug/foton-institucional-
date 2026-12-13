@@ -1,4 +1,6 @@
-# Fóton Publicidade: site institucional
+# Landing Page Fóton
+
+> **Dez/2026:** o site virou a Landing Page Fóton, página única com visual próprio (diferente do blog): `src/site.html` + `css/lp.css`, seções problema, como funciona, serviços, preços, por que a Fóton, dúvidas e contato com formulário. Blog, artigos e prévias do painel usam `src/paginas.html` + `css/style.css`. Fotos de negócios: coloque `salao.jpg`, `oficina.jpg` e `loja.jpg` em `img/lp/` e ligue `fotosNegocios: true` em `js/config.js`. `/sobre/`, `/servicos/`, `/planos/` e `/contato/` redirecionam (301) para a seção correspondente. O blog e o glossário estão fora do ar (`blog: false` em `js/config.js`); os artigos e termos continuam no banco e no painel `/admin`. Depoimentos: preencha o array `DEPOIMENTOS` em `js/app.js` e a seção aparece sozinha. Endereço e CNPJ: campos `endereco` e `cnpj` em `js/config.js`.
 
 Site estático (HTML, CSS e JavaScript puro). Cada página e cada artigo tem endereço próprio (`/sobre/`, `/planos/`, `/blog/<slug>/` etc.). As animações usam Canvas 2D, GSAP e ScrollTrigger, todos dentro do projeto (`js/vendor/`). Pode ser publicado de dois jeitos: **estático** (só os HTML, como hoje no Netlify) ou **com servidor** (Node + Postgres), que adiciona o painel em `/admin`, os artigos no banco e os contatos salvos. Veja a seção "Servidor, banco e painel".
 

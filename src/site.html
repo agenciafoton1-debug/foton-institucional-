@@ -2,287 +2,291 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fóton Publicidade · Landing pages, tráfego pago e Google Meu Negócio</title>
-<meta name="description" content="Agência de landing pages, tráfego pago, Google Meu Negócio e hospedagem, com o contato chegando no seu WhatsApp.">
-<meta name="theme-color" content="#050817">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Landing Page Fóton · Mais clientes para sua empresa</title>
+<meta name="description" content="A Fóton coloca sua empresa no Google, cria a página e os anúncios para quem procura virar cliente. Planos a partir de R$ 149 por mês.">
+<meta name="theme-color" content="#0A0A14">
 <link rel="canonical" href="https://foton.onrender.com/">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:site_name" content="Fóton Publicidade">
-<meta property="og:title" content="Sua próxima oportunidade começa com um fóton.">
-<meta property="og:description" content="Landing pages, tráfego pago, Google Meu Negócio e hospedagem para transformar atenção em conversas no WhatsApp.">
+<meta property="og:site_name" content="Landing Page Fóton">
+<meta property="og:title" content="Landing Page Fóton · Mais clientes para sua empresa">
+<meta property="og:description" content="Google, página e anúncios para quem procura encontrar e escolher sua empresa. Planos a partir de R$ 149 por mês.">
 <meta property="og:url" content="https://foton.onrender.com/">
 <meta property="og:image" content="https://foton.onrender.com/img/og-foton.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="claude:search" content="Site e blog da agência Fóton Publicidade em português, especializada em landing pages, tráfego pago, hospedagem e Google Meu Negócio, com página inicial, Sobre nós, Serviços, Blog e Contato. O visitante navega pelas abas com transições suaves e encontra chamadas para falar com a equipe por WhatsApp, e-mail ou formulário. Visual escuro com degradê azul e violeta e um topo animado em que a logo da Fóton se forma com partículas de luz. Também conhecido como landing page, site institucional ou blog corporativo.">
-<!-- fontes servidas pelo próprio site: sem depender do Google Fonts e já pedidas no início -->
-<link rel="preload" href="fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css">
+<meta name="claude:search" content="Landing Page Fóton: página de vendas da agência Fóton Publicidade, em português, para donos de negócios locais. Visual escuro com cabeçalho flutuante, um celular mostrando um cliente marcando horário, blocos azul, roxo e branco, planos com preços, seção sobre a empresa, dúvidas e formulário de contato que leva ao WhatsApp.">
+<link rel="preload" href="fonts/sora-lp.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/lp.css">
 </head>
-<body data-page="{{PAGE}}">
+<body data-page="{{PAGE}}" class="lp">
 
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 
 <header class="top" id="top">
-  <div class="top-in">
-    <a class="logo" href="#inicio" aria-label="Fóton Publicidade, página inicial"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
-    <button class="burger" id="burger" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span><span></span></button>
+  <div class="bar">
+    <a class="logo" href="#inicio" aria-label="Fóton Publicidade, voltar ao início"><img src="img/logo-foton.svg" alt="Fóton Publicidade" width="92" height="36"></a>
     <nav id="nav" aria-label="Principal">
-      <a href="#inicio" data-nav="inicio">Início</a>
-      <a href="#sobre" data-nav="sobre">Sobre nós</a>
-      <a href="#servicos" data-nav="servicos">Serviços</a>
-      <a href="#planos" data-nav="planos">Planos</a>
-      <a href="#blog" data-nav="blog">Blog</a>
-      <a href="#contato" data-nav="contato">Contato</a>
-      <a class="btn btn-sm" href="#contato">Fale conosco</a>
+      <a href="#como-funciona" data-spy>Como funciona</a>
+      <a href="#servicos" data-spy>Serviços</a>
+      <a href="#planos" data-spy>Planos</a>
+      <a href="#sobre" data-spy>A Fóton</a>
+      <a href="#duvidas" data-spy>Dúvidas</a>
+      <a class="btn nav-cta" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
     </nav>
+    <a class="btn btn-sm top-cta" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
+    <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="nav" aria-label="Abrir menu"><span></span><span></span></button>
+    <span class="progress" aria-hidden="true"><i id="prog"></i></span>
   </div>
 </header>
 
 <main id="conteudo" tabindex="-1">
 
-<!-- ============ INÍCIO ============ -->
+<!-- ============ LANDING PAGE (página única) ============ -->
 <section class="view" data-view="inicio">
-  <div class="hero band">
-    <div class="hero-word" aria-hidden="true"></div>
-    <div class="hero-txt">
-      <h1>Sua próxima oportunidade começa com um fóton.</h1>
-      <div class="hero-side">
-        <p class="lead">Colocamos sua empresa no Google, criamos a página e os anúncios, e o cliente chega direto no seu WhatsApp.</p>
+
+  <div class="hero" id="inicio">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="tag"><span class="dot" aria-hidden="true"></span>Para salões, clínicas, oficinas, lojas e restaurantes</p>
+        <h1>Mais clientes encontrando sua empresa.</h1>
+        <p class="lead">A Fóton coloca sua empresa no Google, cria a página e os anúncios. Você só atende quem já chega querendo comprar.</p>
         <div class="ctas">
-          <a class="btn" data-wa href="https://wa.me/5511955550100" target="_blank" rel="noopener">Quero atrair mais clientes</a>
-          <a class="btn btn-ghost" href="#story" data-scroll>Ver como funciona</a>
+          <a class="btn btn-lg" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
+          <a class="btn btn-line btn-lg" href="#planos">Ver planos e preços</a>
         </div>
+        <ul class="proof">
+          <li>Planos a partir de <b>R$&nbsp;149/mês</b></li>
+          <li>Domínio e perfil no nome da sua empresa</li>
+          <li>No ar em até 15 dias úteis</li>
+        </ul>
       </div>
+      <figure class="phone" aria-label="Exemplo ilustrativo: cliente encontra a empresa no Google e marca um horário">
+        <div class="ph-screen">
+          <div class="ph-head"><span class="av" aria-hidden="true">S</span><div><b>Sua Empresa</b><span>online</span></div></div>
+          <div class="ph-chat">
+            <p class="msg in" style="--i:0">Oi! Achei vocês no Google. Tem horário amanhã?</p>
+            <p class="msg out" style="--i:1">Temos sim. Pode ser às 14h ou às 16h?</p>
+            <p class="msg in" style="--i:2">14h, por favor.</p>
+            <p class="msg out" style="--i:3">Agendado. Até amanhã.</p>
+          </div>
+        </div>
+        <div class="gcard" aria-hidden="true"><span class="pin"></span><div><b>Sua Empresa</b><span class="stars">★★★★★</span><span class="gbtns"><i>Rota</i><i>Site</i><i>Ligar</i></span></div></div>
+        <figcaption>Exemplo ilustrativo</figcaption>
+      </figure>
     </div>
-    <canvas id="photon" aria-hidden="true"></canvas>
   </div>
 
-  <div class="band story-intro" id="metodologia">
-    <p class="mono kick">Como funciona</p>
-    <h2>Do Google ao WhatsApp, em quatro passos.</h2>
-    <p class="lead">Role a tela e veja o caminho que o seu cliente faz até chamar você.</p>
-    <a class="scroll-cue mono" href="#story" data-scroll><span class="mouse" aria-hidden="true"></span>Role para dar o play ↓</a>
-  </div>
-
-  <div class="story" id="story">
-    <div class="story-stage">
-      <div class="story-txt">
-        <div class="caps">
-          <div class="cap" data-i="0"><span class="tag mono">Passo 1 <em>Google Meu Negócio</em></span><h2>Tudo começa quando alguém procura.</h2><p>Quem pesquisa "dentista perto de mim" vê primeiro o mapa. Seu perfil no Google precisa estar lá, completo.</p></div>
-          <div class="cap" data-i="1"><span class="tag mono">Passo 2 <em>Tráfego pago</em></span><h2>O caminho que a gente monta.</h2><p>Começa no seu perfil do Google, ganha alcance com anúncios no Google e no Instagram e leva para a sua página.</p></div>
-          <div class="cap" data-i="2"><span class="tag mono">Passo 3 <em>Landing page</em></span><h2>Uma página com um só objetivo.</h2><p>Sem menu cheio de opções: quem chega vê o que você faz, por que confiar e um botão para chamar.</p></div>
-          <div class="cap" data-i="3"><span class="tag mono">Passo 4 <em>WhatsApp</em></span><h2>E o cliente chama no WhatsApp.</h2><p>A mensagem chega no seu celular, com o assunto já explicado. Daí em diante é com você.</p><a class="btn" href="#planos">Ver os planos</a></div>
-        </div>
-      </div>
-      <div class="story-fig"><canvas id="story-cv" aria-label="Animação: um fóton sai do mapa do Google, percorre a trilha do serviço, vira uma landing page no celular e chega como mensagem no WhatsApp"></canvas></div>
-      <div class="story-bar">
-        <button class="play" type="button" aria-label="Avançar para a próxima etapa"></button>
-        <div class="instr">
-          <div class="track"><i id="story-prog"></i><span class="ticks" aria-hidden="true"></span></div>
-          <ol class="marks">
-            <li><button type="button"><span class="n">01 </span>Google</button></li>
-            <li><button type="button"><span class="n">02 </span>Anúncios</button></li>
-            <li><button type="button"><span class="n">03 </span>Página</button></li>
-            <li><button type="button"><span class="n">04 </span>WhatsApp</button></li>
-          </ol>
-        </div>
-        
+  <div class="sec" id="problema">
+    <div class="wrap two">
+      <h2>Seu negócio é bom. O problema é que pouca gente encontra.</h2>
+      <div>
+        <ul class="pains">
+          <li><b>Quem procura no Google acha o concorrente primeiro.</b><span>Sem perfil completo no mapa, sua empresa nem aparece na lista.</span></li>
+          <li><b>O Instagram dá curtida, mas não dá cliente.</b><span>Post bonito não é o mesmo que alguém chamando para comprar.</span></li>
+          <li><b>Sem página, o cliente não confia e não chama.</b><span>Ele quer ver preço, endereço, fotos e um botão para falar com você.</span></li>
+        </ul>
+        <a class="link" href="#como-funciona">Veja como a Fóton resolve isso</a>
       </div>
     </div>
   </div>
 
-  <div class="band services-sys" id="o-que-fazemos">
-    <div class="sec-head"><p class="mono kick">O que fazemos</p><h2>Quatro serviços, um caminho só.</h2><p class="lead">Cada um resolve uma parte: ser encontrado, ser visto, convencer e receber o contato.</p></div>
-    <div class="system">
-      <span class="wire" aria-hidden="true"><i></i></span>
-      <div class="nodes" id="home-services"></div>
+  <div class="sec" id="como-funciona">
+    <div class="wrap">
+      <h2>Três passos até o cliente chamar você.</h2>
+      <ol class="flow">
+        <li class="blk blk-blue"><span class="n" aria-hidden="true">1</span><h3>Encontram você no Google</h3><p>Perfil no mapa completo, com fotos, horários e avaliações. Se quiser ir mais rápido, anúncios no Google e no Instagram.</p></li>
+        <li class="blk blk-violet"><span class="n" aria-hidden="true">2</span><h3>Conhecem sua página</h3><p>Uma página só sua, rápida no celular, que mostra o que você faz e por que confiar.</p></li>
+        <li class="blk blk-white"><span class="n" aria-hidden="true">3</span><h3>Entram em contato</h3><p>Um toque para ligar ou mandar mensagem. Daí em diante é com você.</p></li>
+      </ol>
+      <div class="mini-cta"><p>Quer ver isso funcionando na sua empresa?</p><a class="btn" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a></div>
     </div>
-    <p class="sys-more"><a class="link-arrow" href="#servicos">Detalhes de cada serviço</a></p>
   </div>
 
-  <div class="band tint">
-    <div class="head-row"><div><h2>Planos com setup e mensalidade</h2><p class="lead" style="margin:0">Preço transparente: você paga a implantação uma vez e uma mensalidade fixa. Tudo fica no nome da sua empresa.</p></div><a class="link-arrow" href="#planos">Comparar planos</a></div>
-    <div class="launch"><b>Oferta de lançamento:</b> para os 5 primeiros clientes, 15% de desconto no setup do Crescimento e 30% no Aceleração, em troca de um depoimento sobre o resultado.</div>
-    <div class="packs"></div>
+  <div class="sec tagline" aria-label="Resumo">
+    <div class="wrap">
+      <p class="reveal" id="reveal">Quem procura, encontra sua empresa. Quem encontra, vira cliente.</p>
+    </div>
   </div>
 
-  <div class="band final-cta">
-    <div class="final-in">
-      <h2>Vamos conversar sobre a sua empresa?</h2>
-      <p class="lead">Conte o que você vende e para quem. Respondemos em até um dia útil.</p>
-      <a class="btn btn-xl" data-wa href="https://wa.me/5511955550100" target="_blank" rel="noopener">Conversar com a Fóton</a>
-      <ul class="alt mono">
-        <li><a href="https://wa.me/5511955550100" target="_blank" rel="noopener">WhatsApp <span data-cfg="whatsappExibicao">(11) 95555-0100</span></a></li>
-        <li><a href="mailto:contato@foton.com.br">E-mail <span data-cfg="email">contato@foton.com.br</span></a></li>
-        <li><a href="#contato">Formulário em 1 minuto</a></li>
+  <div class="sec" id="servicos">
+    <div class="wrap">
+      <h2>Tudo o que sua empresa precisa para ser encontrada e escolhida.</h2>
+      <div class="svc-grid">
+        <a class="svc" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener" data-interesse="Google Meu Negócio" data-assunto="Google Meu Negócio">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>
+          <h3>Google Meu Negócio</h3><p>Sua empresa no mapa e na busca, com perfil completo e avaliações que passam confiança.</p><span class="go">Falar com a Fóton</span></a>
+        <a class="svc" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener" data-interesse="Landing pages" data-assunto="Landing pages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 13h6M7 16h4M15 13h3v3h-3z"/></svg>
+          <h3>Landing page</h3><p>Página de venda rápida, com botão de contato, mapa e tudo o que o cliente precisa ver.</p><span class="go">Falar com a Fóton</span></a>
+        <a class="svc" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener" data-interesse="Tráfego pago" data-assunto="Tráfego pago">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9M15 6h5v5"/></svg>
+          <h3>Anúncios no Google e no Instagram</h3><p>Sua empresa aparece para quem tem perfil de cliente, e você sabe quanto custou cada contato.</p><span class="go">Falar com a Fóton</span></a>
+        <a class="svc" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener" data-interesse="Hospedagem e domínio" data-assunto="Hospedagem e domínio">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v5H4zM4 14h16v5H4zM8 7.5h.01M8 16.5h.01"/></svg>
+          <h3>Domínio e hospedagem</h3><p>Seu .com.br no nome da empresa, com cadeado de segurança e backup. Sem dor de cabeça com servidor.</p><span class="go">Falar com a Fóton</span></a>
+      </div>
+      <!-- fotos de negócios: coloque salao.jpg, oficina.jpg e loja.jpg em img/lp/ e ligue fotosNegocios em js/config.js -->
+      <div class="shots" aria-label="Tipos de negócio">
+        <figure class="shot"><span class="ph" data-foto="img/lp/salao.jpg"></span><figcaption>Salões e estética</figcaption></figure>
+        <figure class="shot"><span class="ph" data-foto="img/lp/oficina.jpg"></span><figcaption>Oficinas e serviços</figcaption></figure>
+        <figure class="shot"><span class="ph" data-foto="img/lp/loja.jpg"></span><figcaption>Lojas e alimentação</figcaption></figure>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec sec-plans" id="planos">
+    <div class="wrap">
+      <h2>Planos e preços.</h2>
+      <p class="lead">Você paga a implantação uma vez e depois uma mensalidade fixa. O domínio e o perfil do Google ficam sempre no nome da sua empresa.</p>
+      <div class="launch"><b>Oferta de lançamento</b><span>Para os 5 primeiros clientes: 15% de desconto no setup do Crescimento e 30% no Aceleração, em troca de um depoimento sobre o resultado.</span></div>
+      <div class="packs"></div>
+      <p class="note">No Aceleração, a verba dos anúncios é paga direto ao Google ou ao Meta, no seu cartão. Não sabe qual escolher? <a href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Fale com a Fóton</a> e indicamos o plano certo.</p>
+    </div>
+  </div>
+
+  <div class="sec" id="sobre">
+    <div class="wrap about">
+      <h2>Fóton é a partícula da luz.</h2>
+      <div class="about-txt">
+        <p class="big">Nosso trabalho é levar luz até a sua empresa e fazer ela ser vista por quem está procurando.</p>
+        <p>A Fóton Publicidade é uma agência focada em negócios locais. Em vez de fazer de tudo um pouco, concentramos o trabalho no que mais traz cliente para quem tem loja, consultório ou oficina: perfil no Google, landing page, anúncios e hospedagem, funcionando juntos.</p>
+        <p>O jeito de trabalhar é simples: ouvir antes de criar, publicar rápido, medir o resultado e manter você por perto em cada decisão.</p>
+        <dl class="mvv">
+          <div><dt>Missão</dt><dd>Fazer pequenos negócios locais serem encontrados e escolhidos: presença forte no Google, página própria e anúncios que trazem clientes, com preço claro e entrega rápida.</dd></div>
+          <div><dt>Visão</dt><dd>Ser a agência que os negócios da região lembram primeiro quando pensam em crescer.</dd></div>
+          <div><dt>Valores</dt><dd>Transparência nos números, prazo cumprido e resposta rápida.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec" id="por-que">
+    <div class="wrap">
+      <h2>Por que escolher a Fóton.</h2>
+      <ul class="why">
+        <li><b>Preço publicado.</b> Você sabe quanto vai pagar antes da primeira conversa.</li>
+        <li><b>Tudo no seu nome.</b> Domínio, página e perfil do Google são da sua empresa.</li>
+        <li><b>No ar em dias.</b> De 3 a 15 dias úteis, conforme o plano.</li>
+        <li><b>Gente de verdade.</b> Resposta em até 1 dia útil, direto com quem faz o trabalho.</li>
       </ul>
     </div>
   </div>
-</section>
 
-<!-- ============ SOBRE NÓS ============ -->
-<section class="view" data-view="sobre" hidden>
-  <div class="band page-head">
-    <h1>Sobre nós</h1>
-    <p class="lead">Fóton é a partícula da luz. Nosso trabalho é exatamente esse: levar luz até a sua marca e fazer ela ser vista.</p>
+  <div class="sec" id="depoimentos" hidden>
+    <div class="wrap">
+      <h2>Quem já trabalha com a gente.</h2>
+      <div class="quotes" id="quotes"></div>
+    </div>
   </div>
-  <div class="band">
-    <div class="split">
+
+  <div class="sec" id="duvidas">
+    <div class="wrap faq-wrap">
+      <div class="faq-side">
+        <h2>Perguntas frequentes.</h2>
+        <p class="lead">Não achou a sua? Pergunte para a gente, respondemos rápido.</p>
+        <a class="btn btn-line" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
+      </div>
+      <div class="faq" id="faq"></div>
+    </div>
+  </div>
+
+  <div class="cta-final" id="contato">
+    <div class="wrap cta-grid">
       <div>
-        <h2>Nossa história</h2>
-        <p>Começamos atendendo poucos clientes, com cuidado em cada peça. Com o tempo, esse jeito de trabalhar virou método: ouvir antes de criar, testar rápido e manter o cliente por perto em cada decisão.</p>
-        <p>Hoje concentramos tudo no que mais traz resultado para empresas locais: landing pages, tráfego pago, hospedagem e Google Meu Negócio, com a mesma essência do começo.</p>
+        <h2>Vamos colocar sua empresa na frente de quem procura?</h2>
+        <p>Conte o que você vende e para quem. A gente explica qual plano faz sentido para você.</p>
+        <a class="btn btn-lg" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
+        <ul class="reach">
+          <li>Telefone e WhatsApp <span data-cfg="whatsappExibicao">(11) 95555-0100</span></li>
+          <li>E-mail <a href="mailto:contato@foton.com.br"><span data-cfg="email">contato@foton.com.br</span></a></li>
+          <li>Segunda a sexta, das 9h às 18h</li>
+        </ul>
       </div>
-      <div class="mvv">
-        <div><h3>Missão</h3><p>Fazer empresas serem encontradas e escolhidas, com páginas, anúncios e presença no Google que geram contato de verdade.</p></div>
-        <div><h3>Visão</h3><p>Ser a agência que as empresas da região lembram primeiro quando pensam em crescer.</p></div>
-        <div><h3>Valores</h3><p>Transparência nos números, prazo cumprido, resposta rápida.</p></div>
+      <div class="form-card" id="formulario">
+        <h3 class="form-t">Prefere que a gente chame você?</h3>
+        <form id="form" novalidate>
+          <div class="row2">
+            <label for="f-nome">Nome<input id="f-nome" name="nome" autocomplete="name" required placeholder="Maria Souza…"></label>
+            <label for="f-tel">Telefone<input id="f-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(34) 99999-0000…"></label>
+          </div>
+          <label for="f-email">E-mail<input id="f-email" name="email" type="email" autocomplete="email" spellcheck="false" required placeholder="voce@empresa.com.br…"></label>
+          <label for="f-assunto">Assunto<select id="f-assunto" name="assunto"></select></label>
+          <label for="f-msg">Mensagem<textarea id="f-msg" name="msg" rows="4" required placeholder="Tenho um salão no centro e quero aparecer no Google…"></textarea></label>
+          <div class="hp" aria-hidden="true"><label for="f-site">Deixe este campo vazio<input id="f-site" name="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn btn-line btn-lg" type="submit">Enviar</button>
+          <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
+          <p class="fine">Usamos seus dados só para responder a este pedido. <a href="privacidade/">Política de privacidade</a></p>
+        </form>
       </div>
     </div>
   </div>
-  <div class="band tint">
-    <h2>Como trabalhamos</h2>
-    <ol class="marks">
-      <li><b>Briefing</b><span>Entendemos o negócio, o cliente ideal e a meta.</span></li>
-      <li><b>Plano</b><span>Página, anúncios e verba sugerida em até 48 h.</span></li>
-      <li><b>No ar</b><span>Landing page publicada, anúncios e Google ativos.</span></li>
-      <li><b>Otimização</b><span>Custo por contato acompanhado e ajustado toda semana.</span></li>
-    </ol>
-  </div>
-  <div class="band">
-    <h2>Equipe</h2>
-    <div class="team" id="team"></div>
-  </div>
-  <div class="band cta-band"><div class="cta-in"><h2>Quer trabalhar com a gente?</h2><div class="ctas"><a class="btn btn-light" href="#contato">Fale conosco</a></div></div></div>
 </section>
 
-<!-- ============ SERVIÇOS ============ -->
-<section class="view" data-view="servicos" hidden>
-  <div class="band page-head">
-    <h1>Serviços</h1>
-    <p class="lead">Quatro serviços que funcionam sozinhos e rendem ainda mais juntos: o anúncio leva à landing page, o Google traz quem já está procurando, e a hospedagem mantém tudo no ar.</p>
-  </div>
-  <div class="band"><h2 class="sr-only">O que fazemos</h2><div class="cards cards-lg cards-2" id="all-services"></div></div>
-  <div class="band tint">
-    <h2>Perguntas frequentes</h2>
-    <div class="faq" id="faq"></div>
-  </div>
-  <div class="band cta-band"><div class="cta-in"><h2>Esses serviços vêm juntos nos nossos planos</h2><p>Setup pago uma vez e mensalidade fixa. Veja qual combina com o seu momento.</p><div class="ctas"><a class="btn btn-light" href="#planos">Ver planos</a><a class="btn btn-outline-light" href="#contato">Pedir orçamento</a></div></div></div>
-</section>
-
-<!-- ============ PLANOS ============ -->
-<section class="view" data-view="planos" hidden>
-  <div class="band page-head">
-    <h1>Planos</h1>
-    <p class="lead">Três pacotes que juntam landing page, tráfego pago, hospedagem e Google Meu Negócio. Setup pago uma vez e mensalidade fixa.</p>
-  </div>
-  <div class="band"><div class="launch"><b>Oferta de lançamento:</b> para os 5 primeiros clientes, 15% de desconto no setup do Crescimento e 30% no Aceleração, em troca de um depoimento sobre o resultado.</div>
-    <div class="packs"></div><p class="note">O domínio e o perfil do Google ficam sempre no nome da sua empresa. No plano Aceleração, a verba dos anúncios não está inclusa: ela é paga direto ao Google ou ao Meta, no seu cartão.</p></div>
-  <div class="band tint">
-    <h2>O que é o setup?</h2>
-    <div class="split">
-      <p>É o trabalho de implantação, feito uma única vez: criação da landing page, registro do domínio, configuração da hospedagem, montagem do perfil no Google e estrutura das campanhas.</p>
-      <p>A mensalidade cobre o que acontece todo mês: hospedagem no ar, gestão dos anúncios, novos criativos, postagens no Google, respostas a avaliações e relatório.</p>
-    </div>
-  </div>
-  <div class="band cta-band"><div class="cta-in"><h2>Não sabe qual plano escolher?</h2><p>Conte seu momento em uma conversa rápida e indicamos o pacote certo.</p><div class="ctas"><a class="btn btn-light" href="#contato">Falar com a Fóton</a><a class="btn btn-outline-light" href="https://wa.me/5511955550100" target="_blank" rel="noopener">WhatsApp</a></div></div></div>
-</section>
-
-<!-- ============ BLOG ============ -->
-<section class="view" data-view="blog" hidden>
-  <div class="band page-head blog-head">
-    <div>
-      <h1>Blog da Fóton</h1>
-      <p class="lead">Guias práticos sobre landing pages, anúncios, Google Meu Negócio e sites. Sem jargão, com exemplos e checklists prontos para usar.</p>
-      <a class="link-arrow gl-link" href="glossario/">Glossário: o que é CPC, CTR, landing page e outros termos</a>
-    </div>
-  </div>
-  <div class="band blog-list">
-    <div class="filters" role="search">
-      <div class="chips" id="chips" aria-label="Filtrar por assunto"></div>
-      <label class="search"><span class="sr">Buscar artigos</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar artigos"></label>
-    </div>
-    <p class="count" id="count" aria-live="polite"></p>
-    <div class="posts" id="post-list"><!--POSTS--></div>
-    <p class="empty" id="empty" hidden></p>
-    <!--POPULAR-->
-  </div>
-</section>
-
-<!-- ============ GLOSSÁRIO ============ -->
-<section class="view" data-view="glossario" hidden>
-  <div class="band glossary" id="glossary"><!--GLOSSARY--></div>
-</section>
-
-<!-- ============ ARTIGO ============ -->
-<section class="view" data-view="artigo" hidden>
-  <article class="band article" id="article"><!--ARTICLE--></article>
-</section>
-
-<!-- ============ CONTATO ============ -->
-<section class="view" data-view="contato" hidden>
-  <div class="band page-head">
-    <h1>Contato</h1>
-    <p class="lead">Escolha o canal mais confortável. Respondemos em até um dia útil.</p>
-  </div>
-  <div class="band">
-    <div class="contact">
-      <form id="form" novalidate>
-        <div class="row2">
-          <label for="f-nome">Nome<input id="f-nome" name="nome" autocomplete="name" required></label>
-          <label for="f-tel">WhatsApp<input id="f-tel" name="tel" type="tel" autocomplete="tel" placeholder="(11) 90000-0000"></label>
-        </div>
-        <label for="f-email">E-mail<input id="f-email" name="email" type="email" autocomplete="email" required></label>
-        <label for="f-assunto">Assunto<select id="f-assunto" name="assunto"></select></label>
-        <label for="f-msg">Mensagem<textarea id="f-msg" name="msg" rows="5" required placeholder="Conte um pouco sobre o que você precisa"></textarea></label>
-        <div class="hp" aria-hidden="true"><label for="f-site">Deixe este campo vazio<input id="f-site" name="website" tabindex="-1" autocomplete="off"></label></div>
-        <button class="btn" type="submit">Enviar mensagem</button>
-        <p class="form-msg" id="form-msg" role="status"></p>
-      </form>
-      <aside class="channels">
-        <a href="https://wa.me/5511955550100" target="_blank" rel="noopener"><b>WhatsApp</b><span data-cfg="whatsappExibicao">(11) 95555-0100</span></a>
-        <a href="mailto:contato@foton.com.br"><b>E-mail</b><span data-cfg="email">contato@foton.com.br</span></a>
-        <div><b>Horário</b><span>Seg a sex, 9h às 18h</span></div>
-        <div data-if="instagram"><b>Redes</b><a href="https://instagram.com/" data-cfg-href="instagram" target="_blank" rel="noopener">Instagram da Fóton</a></div>
-      </aside>
+<!-- ============ PRIVACIDADE ============ -->
+<section class="view" data-view="privacidade" hidden>
+  <div class="sec legal">
+    <div class="wrap narrow">
+      <h1>Política de privacidade</h1>
+      <p>Esta página explica como a Fóton Publicidade trata os dados enviados pelo formulário de contato desta página.</p>
+      <h2>Quais dados recebemos</h2>
+      <p>Nome, e-mail, telefone (se você informar), o assunto e a mensagem que você escreveu. Para evitar abuso, guardamos também um código gerado a partir do seu endereço de internet, sem guardar o endereço em si.</p>
+      <h2>Para que usamos</h2>
+      <p>Só para responder ao seu pedido e conversar sobre o serviço que você procurou. Não vendemos nem repassamos seus dados.</p>
+      <h2>Por quanto tempo</h2>
+      <p>Enquanto houver conversa ou contrato com você. Depois disso, apagamos quando você pedir.</p>
+      <h2>Seus direitos</h2>
+      <p>Você pode pedir para ver, corrigir ou apagar seus dados a qualquer momento pelo e-mail <a href="mailto:contato@foton.com.br"><span data-cfg="email">contato@foton.com.br</span></a>.</p>
+      <p><a class="btn btn-line" href="./">Voltar para a página inicial</a></p>
     </div>
   </div>
 </section>
 
 </main>
 
-<footer class="foot band">
-  <div class="foot-in">
-    <div>
-      <a class="logo" href="#inicio"><img src="img/logo-foton-topo.webp" alt="Fóton Publicidade" width="102" height="40"></a>
-      <p>Landing pages, tráfego pago, hospedagem e Google Meu Negócio.</p>
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="logo" href="./#inicio"><img src="img/logo-foton.svg" alt="Fóton Publicidade" width="92" height="36" loading="lazy"></a>
+    <nav aria-label="Rodapé"><a href="#como-funciona">Como funciona</a><a href="#servicos">Serviços</a><a href="#planos">Planos</a><a href="#sobre">A Fóton</a><a href="#duvidas">Dúvidas</a><a href="privacidade/">Privacidade</a></nav>
+    <div class="foot-c">
+      <span>WhatsApp <span data-cfg="whatsappExibicao">(11) 95555-0100</span></span>
+      <span data-cfg="email">contato@foton.com.br</span>
+      <span data-if="endereco"><span data-cfg="endereco"></span></span>
+      <span data-if="instagram"><a href="https://instagram.com/" data-cfg-href="instagram" target="_blank" rel="noopener">Instagram</a></span>
     </div>
-    <nav aria-label="Rodapé">
-      <a href="#inicio">Início</a><a href="#sobre">Sobre nós</a><a href="#servicos">Serviços</a><a href="#planos">Planos</a><a href="#blog">Blog</a><a href="glossario/">Glossário</a><a href="#contato">Contato</a>
-    </nav>
-    <div><b>Contato</b><p><span data-cfg="whatsappExibicao">(11) 95555-0100</span><br><span data-cfg="email">contato@foton.com.br</span></p>
-      <div class="social"><a href="https://instagram.com/" data-cfg-href="instagram" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" class="fill"/></svg></a><a href="https://wa.me/5511955550100" target="_blank" rel="noopener" aria-label="WhatsApp"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg></a><a href="mailto:contato@foton.com.br" aria-label="E-mail"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></a></div></div>
   </div>
-  <p class="sample">Contatos e equipe são de exemplo e serão trocados pelos definitivos. © <span id="yr"></span> Fóton Publicidade. Todos os direitos reservados.</p>
+  <p class="wrap sample">Contatos de exemplo, serão trocados pelos definitivos. © <span id="yr"></span> Fóton Publicidade<span data-if="cnpj">, CNPJ <span data-cfg="cnpj"></span></span>.</p>
 </footer>
 
-<a class="wa-float" href="https://wa.me/5511955550100" target="_blank" rel="noopener" aria-label="Falar no WhatsApp">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 9.5c.3 2 2.2 4 4.5 4.5l1-1 1.6.7c-.2 1.1-1 1.6-2 1.6-3 0-6-3-6-6 0-1 .5-1.8 1.6-2l.7 1.6z" class="fill"/></svg>
-</a>
+<dialog class="chat" id="chat" aria-labelledby="chat-t">
+  <form class="chat-in" id="chat-form" method="dialog" novalidate>
+    <button class="chat-x" type="button" data-close aria-label="Fechar">×</button>
+    <h2 id="chat-t">Vamos conversar</h2>
+    <p class="chat-sub">Diga seu nome e o que te interessa. A conversa abre já com a sua mensagem pronta.</p>
+    <label for="c-nome">Seu nome<input id="c-nome" name="nome" autocomplete="name" required placeholder="Maria Souza…"></label>
+    <label for="c-int">Tenho interesse em<select id="c-int" name="interesse">
+      <option value="">Ainda não sei qual plano escolher</option>
+      <option>Plano Presença</option><option>Plano Crescimento</option><option>Plano Aceleração</option>
+      <option>Google Meu Negócio</option><option>Landing pages</option><option>Tráfego pago</option><option>Hospedagem e domínio</option>
+    </select></label>
+    <label for="c-tel" class="c-tel" hidden>Seu telefone<input id="c-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(34) 99999-0000…"></label>
+    <div class="hp" aria-hidden="true"><label for="c-site">Deixe este campo vazio<input id="c-site" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="chat-prev" aria-live="polite"><span class="chat-prev-l">Sua mensagem</span><p id="chat-msg"></p></div>
+    <button class="btn btn-lg" type="submit">Começar conversa</button>
+    <p class="chat-note" id="chat-note" role="status" aria-live="polite"></p>
+    <p class="fine">Seu nome fica registrado só para respondermos. <a href="privacidade/">Privacidade</a></p>
+  </form>
+</dialog>
 
-<script src="js/vendor/gsap.min.js" defer></script>
-<script src="js/vendor/ScrollTrigger.min.js" defer></script>
+<div class="mbar" id="mbar">
+  <a class="btn btn-lg" href="https://wa.me/5511955550100" data-wa target="_blank" rel="noopener">Falar com a Fóton</a>
+</div>
+
 <script src="js/config.js" defer></script>
-<script src="js/posts.js" defer></script>
-<script src="js/render.js" defer></script>
 <script src="js/app.js" defer></script>
-<script src="js/hero.js" defer></script>
-<script src="js/story.js" defer></script>
-<script src="js/motion.js" defer></script>
+<script src="js/chat.js" defer></script>
+<script src="js/lp.js" defer></script>
 </body>
 </html>

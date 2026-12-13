@@ -1,4 +1,4 @@
-// Servidor do site da Fóton: entrega o site (com o blog vindo do banco), a API pública,
+// Servidor do site da Fóton: entrega a landing page (o blog só com blog: true em js/config.js), a API pública,
 // o formulário de contato e o painel em /admin.
 // Uso: DATABASE_URL=postgres://... ADMIN_EMAIL=... ADMIN_PASSWORD=... node server/index.mjs
 import path from 'node:path';
@@ -58,7 +58,8 @@ app.post('/api/auth/login', wrap(login));
 app.post('/api/auth/logout', wrap(logout));
 app.post('/api/leads', wrap(createLead));
 
-// API pública de leitura (para integrações e apps): só artigos publicados
+// API pública de leitura (para integrações e apps): só artigos publicados, e só com o blog ligado (blog: true em js/config.js)
+app.get(/^\/api\/posts(\/.*)?$/, wrap(async (req, res, next) => { if ((await site()).CFG.blog) return next(); res.status(404).json({error: 'Rota não encontrada.'}); }));
 app.get('/api/posts', wrap(async (req, res) => {
   const s = await site();
   const cat = req.query.categoria;
@@ -124,12 +125,23 @@ const cacheFor = base => res => res.set('Cache-Control', res.req && res.req.quer
 // js/posts.js vem do banco
 app.get('/js/posts.js', wrap(async (req, res) => {
   const s = await site();
-  res.set('Cache-Control', 'public, max-age=60').type('application/javascript').send(s.files.get('js/posts.js'));
+  res.set('Cache-Control', 'public, max-age=60').type('application/javascript').send(s.CFG.blog ? s.files.get('js/posts.js') : 'window.POSTS = [];\n');
 }));
 for (const [dir, cache] of statics) app.use('/' + dir, express.static(path.join(ROOT, dir), {setHeaders: cacheFor(cache), fallthrough: false}));
 app.use('/js', express.static(path.join(ROOT, 'js'), {setHeaders: cacheFor('public, max-age=3600'), fallthrough: false}));
 
 // ---------- páginas ----------
+// o site é uma landing page de página única: as páginas antigas viram seções (301, bom para o Google)
+const SECTIONS = {sobre: 'sobre', servicos: 'servicos', planos: 'planos', contato: 'formulario'};
+app.get(/^\/(sobre|servicos|planos|contato)(\/|\/index\.html)?$/, (req, res) => {
+  const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  res.redirect(301, '/' + qs + '#' + SECTIONS[req.params[0]]);
+});
+// blog e glossário fora do ar (blog: false em js/config.js): endereços antigos levam à landing; os artigos seguem no painel
+app.get(/^\/(blog(\/.*)?|glossario(\/.*)?|rss\.xml|feed)$/, wrap(async (req, res, next) => {
+  if ((await site()).CFG.blog) return next();
+  res.redirect(301, '/');
+}));
 const TYPES = {'.xml': 'application/xml', '.txt': 'text/plain', '.html': 'text/html'};
 app.get(['/sitemap.xml', '/robots.txt', '/rss.xml'], wrap(async (req, res) => {
   const s = await site(), f = req.path.slice(1);
