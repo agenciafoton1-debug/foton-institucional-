@@ -1,11 +1,11 @@
 /* Configuração central da Fóton: mude aqui e o site inteiro acompanha.
-   ATENÇÃO: WhatsApp e e-mail abaixo são de EXEMPLO. Troque pelos oficiais antes de publicar. */
+   WhatsApp vazio = o site não mostra WhatsApp e os botões abrem o mini formulário. */
 window.FOTON = {
   nome: 'Fóton Publicidade',
   whatsapp: '',            // só números, com DDI 55 e DDD
   whatsappExibicao: '',
   whatsappMensagem: 'Olá, Fóton! Quero atrair mais clientes.',
-  email: 'contato@foton.com.br',
+  email: 'agenciafoton1@gmail.com',
   instagram: 'https://www.instagram.com/agenciafoton1/', // ex.: https://instagram.com/fotonpublicidade (vazio = esconde os links do Instagram)
   endereco: '',                          // ex.: Rua Tal, 123, Centro, Frutal-MG (vazio = não aparece)
   cnpj: '',                              // ex.: 00.000.000/0001-00 (vazio = não aparece)

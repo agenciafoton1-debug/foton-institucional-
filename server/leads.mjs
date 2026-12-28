@@ -53,7 +53,7 @@ export async function createLead(req, res){
   // formulário enviado rápido demais depois de abrir a página também é robô.
   // el = milissegundos medidos no próprio navegador (não depende do relógio do celular bater com o do servidor)
   if (b.el != null ? Number(b.el) < 2500 : b.t && Date.now() - Number(b.t) < 2500) return res.json({ok: true});
-  if (!rateLimit('lead:' + req.ip, 5, 10 * 60_000)) return res.status(429).json({error: 'Recebemos várias mensagens seguidas. Tente de novo em alguns minutos ou chame no WhatsApp.'});
+  if (!rateLimit('lead:' + req.ip, 5, 10 * 60_000)) return res.status(429).json({error: 'Recebemos várias mensagens seguidas. Tente de novo em alguns minutos.'});
   const lead = {name: clip(b.nome, 120), email: clip(b.email, 200).toLowerCase(), phone: clip(b.tel, 40), subject: clip(b.assunto, 120), message: clip(b.msg, 5000), page: clip(b.page, 300)};
   // "Falar com a Fóton": só o nome e o interesse; a conversa continua no WhatsApp com a mensagem pronta
   const conversa = b.canal === 'conversa';
