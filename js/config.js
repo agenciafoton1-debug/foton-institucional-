@@ -2,8 +2,8 @@
    ATENÇÃO: WhatsApp e e-mail abaixo são de EXEMPLO. Troque pelos oficiais antes de publicar. */
 window.FOTON = {
   nome: 'Fóton Publicidade',
-  whatsapp: '5511955550100',            // só números, com DDI 55 e DDD
-  whatsappExibicao: '(11) 95555-0100',
+  whatsapp: '',            // só números, com DDI 55 e DDD
+  whatsappExibicao: '',
   whatsappMensagem: 'Olá, Fóton! Quero atrair mais clientes.',
   email: 'contato@foton.com.br',
   instagram: 'https://www.instagram.com/agenciafoton1/', // ex.: https://instagram.com/fotonpublicidade (vazio = esconde os links do Instagram)

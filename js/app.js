@@ -1,10 +1,10 @@
 {
 /* ================= Conteúdo (troque aqui) ================= */
 const CFG = window.FOTON || {};
-const WA = 'https://wa.me/' + (CFG.whatsapp || '5511955550100');
+const WA = CFG.whatsapp ? 'https://wa.me/' + CFG.whatsapp : '';
 // aplica a configuração central em todos os links e textos de contato
 // (links de compartilhar, wa.me/?text=..., não têm número e ficam como estão)
-document.querySelectorAll('a[href^="https://wa.me/"]:not([href^="https://wa.me/?"])').forEach(a => { const t = a.dataset.msg || CFG.whatsappMensagem; a.href = WA + (a.hasAttribute('data-wa') && t ? '?text=' + encodeURIComponent(t) : ''); });
+document.querySelectorAll('a[href^="https://wa.me/"]:not([href^="https://wa.me/?"])').forEach(a => { if (!WA) { a.href = '#contato'; a.removeAttribute('target'); return; } const t = a.dataset.msg || CFG.whatsappMensagem; a.href = WA + (a.hasAttribute('data-wa') && t ? '?text=' + encodeURIComponent(t) : ''); });
 document.querySelectorAll('a[href^="mailto:"]').forEach(a => { if (CFG.email) a.href = 'mailto:' + CFG.email; });
 document.querySelectorAll('[data-cfg]').forEach(el => { const v = CFG[el.dataset.cfg]; if (v) el.textContent = v; });
 document.querySelectorAll('a[data-cfg-href]').forEach(a => { const v = CFG[a.dataset.cfgHref]; if (v) a.href = v; else a.hidden = true; });
@@ -46,7 +46,7 @@ const packCard = k => `<div class="pack${k.star ? ' star' : ''}">
   : `<div class="price"><span class="mes soon">Sob consulta</span></div><div class="setup">Setup + mensalidade fixa</div>`}
   <div class="prazo">Pronto em ${esc(k.prazo)}</div>
   <ul>${k.l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-  <a class="btn${k.star ? '' : ' btn-line'}" href="https://wa.me/${(typeof CFG !== 'undefined' && CFG.whatsapp) || '5511955550100'}?text=${encodeURIComponent(`Oi! Vim pela página da Fóton e tenho interesse no Plano ${k.t}.`)}" data-wa data-direct data-interesse="Plano ${esc(k.t)}" target="_blank" rel="noopener">Quero o ${esc(k.t)}</a></div>`;
+  <a class="btn${k.star ? '' : ' btn-line'}" href="#contato" data-wa data-interesse="Plano ${esc(k.t)}">Quero o ${esc(k.t)}</a></div>`;
 
 // a landing não carrega js/render.js (só blog e artigos usam)
 const FR = window.FR || {prep: () => [], cover: () => '', postCard: () => '', strip: t => t};
@@ -235,7 +235,7 @@ $('#form') && $('#form').addEventListener('submit', async e => {
   }
   if (!ok) { msg.className = 'form-msg err'; msg.textContent = 'Preencha nome, e-mail válido e mensagem.'; return; }
   const text = `Olá, Fóton! Sou ${f.nome.value}. Assunto: ${f.assunto.value}. ${f.msg.value} (e-mail: ${f.email.value})`;
-  const waLink = label => { const a = document.createElement('a'); a.href = WA + '?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener'; a.textContent = label; return a; };
+  const waLink = label => { if (!WA) return '';  const a = document.createElement('a'); a.href = WA + '?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener'; a.textContent = label; return a; };
   btn.disabled = true; msg.className = 'form-msg'; msg.textContent = 'Enviando...';
   let res = null;
   try {
@@ -247,14 +247,13 @@ $('#form') && $('#form').addEventListener('submit', async e => {
   if (res && res.ok) {
     f.reset();
     msg.className = 'form-msg ok'; msg.innerHTML = '';
-    msg.append('Mensagem recebida! Respondemos em até um dia útil. Se preferir, ');
-    msg.append(waLink('chame agora no WhatsApp'), '.');
+    msg.append('Mensagem recebida! Respondemos em até um dia útil.');
     return;
   }
   let err = '';
   if (res && res.status !== 404 && res.status !== 405) { try { err = (await res.json()).error || ''; } catch {} }
   msg.className = err ? 'form-msg err' : 'form-msg ok'; msg.innerHTML = '';
-  msg.append(err ? err + ' ' : 'Mensagem pronta. ');
-  msg.append(waLink(err ? 'Enviar pelo WhatsApp' : 'Toque aqui para enviar pelo WhatsApp'));
+  msg.className = 'form-msg err';
+  msg.append(err || 'Não deu para enviar agora. Tente de novo em instantes.');
 });
 }
