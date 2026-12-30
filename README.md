@@ -20,9 +20,17 @@ Links antigos com `#` (por exemplo `/#planos` ou `/#post/slug`) são redireciona
 
 ## Antes de publicar
 
-1. Em `js/config.js`, troque o WhatsApp e o e-mail de exemplo pelos oficiais e preencha o Instagram (vazio esconde os links).
+1. Em `js/config.js`, confira o e-mail, o Instagram e o canal de atendimento (veja abaixo).
 2. Se o endereço final não for `https://foton.onrender.com`, troque o campo `site` em `js/config.js` e rode o build: canonical, Open Graph, sitemap e robots são atualizados juntos.
-3. Em `src/site.html`, remova o aviso de "contatos de exemplo" do rodapé e rode o build.
+
+### Canal de atendimento: Instagram ou WhatsApp
+
+O campo `atendimento` em `js/config.js` decide para onde vão todos os botões de contato, inclusive os dos planos.
+
+- `'instagram'` (atual): abre a conversa (`ig.me`) no celular e o perfil no computador.
+- `'whatsapp'`: volta ao funcionamento anterior, com a mensagem pronta e o mini formulário.
+
+Para voltar ao WhatsApp, preencha `whatsapp` e `whatsappExibicao`, troque `atendimento` para `'whatsapp'` e rode `node tools/build.mjs`.
 
 ## Rodar no computador
 

@@ -1,10 +1,16 @@
 {
 /* ================= Conteúdo (troque aqui) ================= */
 const CFG = window.FOTON || {};
-const WA = CFG.whatsapp ? 'https://wa.me/' + CFG.whatsapp : '';
+// canal de atendimento (atendimento em js/config.js): Instagram ou WhatsApp
+const IG = CFG.atendimento === 'instagram' ? CFG.instagram || '' : '';
+const WA = !IG && CFG.whatsapp ? 'https://wa.me/' + CFG.whatsapp : '';
+// ig.me abre direto a conversa, mas só no aplicativo; no computador vai para o perfil
+const MOVEL = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IG_LINK = IG && MOVEL ? 'https://ig.me/m/' + IG.replace(/\/+$/, '').split('/').pop() : IG;
+if (IG) document.querySelectorAll('a[data-wa], a[href^="https://wa.me/"]:not([href^="https://wa.me/?"])').forEach(a => { a.href = IG_LINK; a.target = '_blank'; a.rel = 'noopener'; });
 // aplica a configuração central em todos os links e textos de contato
 // (links de compartilhar, wa.me/?text=..., não têm número e ficam como estão)
-document.querySelectorAll('a[href^="https://wa.me/"]:not([href^="https://wa.me/?"])').forEach(a => { if (!WA) { a.href = '#contato'; a.removeAttribute('target'); return; } const t = a.dataset.msg || CFG.whatsappMensagem; a.href = WA + (a.hasAttribute('data-wa') && t ? '?text=' + encodeURIComponent(t) : ''); });
+document.querySelectorAll('a[href^="https://wa.me/"]:not([href^="https://wa.me/?"])').forEach(a => { if (!WA) { a.href = '#contato'; a.removeAttribute('target'); return; } if (a.hasAttribute('data-direct')) return; const t = a.dataset.msg || CFG.whatsappMensagem; a.href = WA + (a.hasAttribute('data-wa') && t ? '?text=' + encodeURIComponent(t) : ''); });
 document.querySelectorAll('a[href^="mailto:"]').forEach(a => { if (CFG.email) a.href = 'mailto:' + CFG.email; });
 document.querySelectorAll('[data-cfg]').forEach(el => { const v = CFG[el.dataset.cfg]; if (v) el.textContent = v; });
 document.querySelectorAll('a[data-cfg-href]').forEach(a => { const v = CFG[a.dataset.cfgHref]; if (v) a.href = v; else a.hidden = true; });
@@ -46,7 +52,7 @@ const packCard = k => `<div class="pack${k.star ? ' star' : ''}">
   : `<div class="price"><span class="mes soon">Sob consulta</span></div><div class="setup">Setup + mensalidade fixa</div>`}
   <div class="prazo">Pronto em ${esc(k.prazo)}</div>
   <ul>${k.l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-  <a class="btn${k.star ? '' : ' btn-line'}" href="#contato" data-wa data-interesse="Plano ${esc(k.t)}">Quero o ${esc(k.t)}</a></div>`;
+  <a class="btn${k.star ? '' : ' btn-line'}" href="#contato" data-wa data-direct data-interesse="Plano ${esc(k.t)}">Quero o ${esc(k.t)}</a></div>`;
 
 // a landing não carrega js/render.js (só blog e artigos usam)
 const FR = window.FR || {prep: () => [], cover: () => '', postCard: () => '', strip: t => t};
@@ -109,7 +115,7 @@ const quoteCard = d => `<figure class="quote"><blockquote>${esc(d.texto)}</block
 /* ================= Render (só o que existe na página atual) ================= */
 set('#home-services', SYS.map((id, i) => sysCard(SERVICES.find(s => s.id === id), i)).join(''));
 if (DEPOIMENTOS.length && set('#quotes', DEPOIMENTOS.map(quoteCard).join(''))) $('#depoimentos').hidden = false;
-for (const el of document.querySelectorAll('.packs')) el.innerHTML = PACKS.map(packCard).join('');
+for (const el of document.querySelectorAll('.packs')) if (!el.children.length) el.innerHTML = PACKS.map(packCard).join('');
 set('#all-services', SERVICES.map(s => svcCard(s, true)).join(''));
 set('#home-posts', POSTS.slice(0, 3).map((p, i) => postCard(p, i === 0)).join(''));
 set('#team', TEAM.map((t, i) => `<div class="person"><div class="ph">${cover(40 + i)}</div><b>${esc(t.r)}</b><span>${esc(t.d)}</span></div>`).join(''));
@@ -235,7 +241,9 @@ $('#form') && $('#form').addEventListener('submit', async e => {
   }
   if (!ok) { msg.className = 'form-msg err'; msg.textContent = 'Preencha nome, e-mail válido e mensagem.'; return; }
   const text = `Olá, Fóton! Sou ${f.nome.value}. Assunto: ${f.assunto.value}. ${f.msg.value} (e-mail: ${f.email.value})`;
-  const waLink = label => { if (!WA) return '';  const a = document.createElement('a'); a.href = WA + '?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener'; a.textContent = label; return a; };
+  // caminho alternativo: o canal de atendimento do momento (no WhatsApp, já com a mensagem pronta)
+  const canal = IG ? 'Instagram' : WA ? 'WhatsApp' : '';
+  const link = label => { const a = document.createElement('a'); a.href = IG ? IG_LINK : WA + '?text=' + encodeURIComponent(text); a.target = '_blank'; a.rel = 'noopener'; a.textContent = label; return a; };
   btn.disabled = true; msg.className = 'form-msg'; msg.textContent = 'Enviando...';
   let res = null;
   try {
@@ -248,12 +256,13 @@ $('#form') && $('#form').addEventListener('submit', async e => {
     f.reset();
     msg.className = 'form-msg ok'; msg.innerHTML = '';
     msg.append('Mensagem recebida! Respondemos em até um dia útil.');
+    if (canal) msg.append(' Se preferir, ', link(`chame agora no ${canal}`), '.');
     return;
   }
   let err = '';
   if (res && res.status !== 404 && res.status !== 405) { try { err = (await res.json()).error || ''; } catch {} }
-  msg.className = err ? 'form-msg err' : 'form-msg ok'; msg.innerHTML = '';
-  msg.className = 'form-msg err';
+  msg.className = 'form-msg err'; msg.innerHTML = '';
   msg.append(err || 'Não deu para enviar agora. Tente de novo em instantes.');
+  if (canal) msg.append(' Se preferir, ', link(`fale com a gente no ${canal}`), '.');
 });
 }

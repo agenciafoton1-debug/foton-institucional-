@@ -6,6 +6,7 @@
   const d = document, CFG = window.FOTON || {};
   const dlg = d.getElementById('chat'), form = d.getElementById('chat-form');
   if (!dlg || !form || typeof dlg.showModal !== 'function') return; // navegador antigo: o link do WhatsApp segue valendo
+  if (CFG.atendimento === 'instagram' && CFG.instagram) return; // os botões abrem o Instagram direto; este formulário volta com o WhatsApp
   const num = String(CFG.whatsapp || '').replace(/\D/g, '');
   const nome = form.nome, int = form.interesse, tel = form.tel, prev = d.getElementById('chat-msg'), note = d.getElementById('chat-note');
   const btn = form.querySelector('button[type="submit"]');
@@ -13,6 +14,7 @@
   let last = null;
 
   if (!num) { form.querySelector('.c-tel').hidden = false; tel.required = true; btn.textContent = 'Quero que me chamem'; }
+  else form.querySelector('.chat-sub').textContent = 'Diga seu nome e o que te interessa. A conversa abre já com a sua mensagem pronta.';
 
   const texto = () => {
     const n = nome.value.trim() || '(seu nome)';

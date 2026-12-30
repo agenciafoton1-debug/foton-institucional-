@@ -1,9 +1,13 @@
 /* Configuração central da Fóton: mude aqui e o site inteiro acompanha.
-   WhatsApp vazio = o site não mostra WhatsApp e os botões abrem o mini formulário. */
+   Para onde vão os botões de contato (inclusive os dos planos) = campo "atendimento":
+     'instagram' -> conversa do Instagram no celular, perfil no computador (usa o campo instagram)
+     'whatsapp'  -> como era antes: WhatsApp com a mensagem pronta (usa whatsapp e whatsappExibicao)
+   VOLTAR AO WHATSAPP: preencha whatsapp e whatsappExibicao, troque atendimento para 'whatsapp' e rode node tools/build.mjs. */
 window.FOTON = {
   nome: 'Fóton Publicidade',
-  whatsapp: '',            // só números, com DDI 55 e DDD
-  whatsappExibicao: '',
+  atendimento: 'instagram',              // 'instagram' ou 'whatsapp'
+  whatsapp: '',                          // só números, com DDI 55 e DDD
+  whatsappExibicao: '',                  // ex.: (34) 99999-0000
   whatsappMensagem: 'Olá, Fóton! Quero atrair mais clientes.',
   email: 'agenciafoton1@gmail.com',
   instagram: 'https://www.instagram.com/agenciafoton1/', // ex.: https://instagram.com/fotonpublicidade (vazio = esconde os links do Instagram)

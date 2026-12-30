@@ -56,6 +56,20 @@ export function ver(f){
 }
 const versioned = h => h.replace(/(href|src)="((?:css|js)\/[^"?#]+\.(?:css|js))"/g, (m, a, f) => f === 'js/posts.js' || !ver(f) ? m : `${a}="${f}?v=${ver(f)}"`);
 
+// botões de contato (a[data-wa]) e textos de cada canal, conforme atendimento em js/config.js.
+// O link certo já sai no HTML e vale sem JavaScript; no celular, js/app.js troca o perfil pela conversa (ig.me).
+export function contato(h, CFG){
+  const ig = CFG.atendimento === 'instagram' ? CFG.instagram || '' : '';
+  const wa = !ig && CFG.whatsapp ? 'https://wa.me/' + CFG.whatsapp : '';
+  const modo = ig ? 'instagram' : wa ? 'whatsapp' : '';
+  h = h.replace(/ data-modo="(\w+)"( hidden)?/g, (m, x) => ` data-modo="${x}"${x === modo ? '' : ' hidden'}`);
+  return h.replace(/<a\b[^>]*\sdata-wa\b[^>]*>/g, tag => {
+    const plano = / data-direct\b/.test(tag) && (tag.match(/data-interesse="([^"]*)"/) || [])[1];
+    const href = ig || (wa && plano ? `${wa}?text=${encodeURIComponent(`Oi! Vim pela página da Fóton e tenho interesse no ${plano}.`)}` : wa) || '#contato';
+    return tag.replace(/ (target|rel)="[^"]*"/g, '').replace(/href="[^"]*"/, `href="${href}"`).replace(/>$/, modo ? ' target="_blank" rel="noopener">' : '>');
+  });
+}
+
 /**
  * Gera o site inteiro.
  * @param {object} o
@@ -104,7 +118,7 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), TPL2 = read(
     h = h.replace(/<section class="view" data-view="([a-z]+)"( hidden)?>[\s\S]*?\n<\/section>\n?/g, (m, v) => v === view ? m.replace(/^(<section[^>]*) hidden>/, '$1>') : '');
     h = h.replace('data-page="{{PAGE}}"', `data-page="${view}"`);
     if (articleHTML) h = h.replace('<!--ARTICLE-->', articleHTML);
-    h = fill(h);
+    h = contato(fill(h), CFG);
     if (bodyHTML) h = h.replace('<!--GLOSSARY-->', bodyHTML);
     // artigos no navegador (busca do blog) só quando o blog está publicado
     if (CFG.blog) h = h.replace('<script src="js/render.js', '<script src="js/posts.js" defer></script>\n<script src="js/render.js');
@@ -210,7 +224,7 @@ export function buildSite({CFG, POSTS, TPL = read('src/site.html'), TPL2 = read(
   // página 404
   let nf = page({view: 'inicio', path: '', title: 'Página não encontrada · Fóton Publicidade', desc: 'Esta página não existe ou mudou de endereço.'});
   nf = nf.replace(/<section class="view" data-view="inicio">[\s\S]*?\n<\/section>/, `<section class="view" data-view="404"><div class="band page-head nf"><p class="mono kick">Erro 404</p><h1>Este fóton se perdeu.</h1><p class="lead">A página que você procurou não existe ou mudou de endereço.</p><div class="ctas"><a class="btn" href="/">Ir para o início</a><a class="btn btn-line" href="/#planos">Ver os planos</a></div></div></section>`)
-    .replace(/<link rel="alternate" hreflang[^>]*>\n?/g, '').replace(/<meta name="robots" content="index[^>]*>\n?/, '').replace(/<link rel="canonical"[^>]*>\n?/, '<meta name="robots" content="noindex">\n').replace(/href="(?!https?:|mailto:|\/)([^"#][^"]*)"/g, 'href="/$1"').replace(/src="(?!https?:|\/)([^"]+)"/g, 'src="/$1"').replace(/href="#(?!conteudo")/g, 'href="/#');
+    .replace(/<link rel="alternate" hreflang[^>]*>\n?/g, '').replace(/<meta name="robots" content="index[^>]*>\n?/, '').replace(/<link rel="canonical"[^>]*>\n?/, '<meta name="robots" content="noindex">\n').replace(/(?<!data-cfg-)href="(?!https?:|mailto:|\/)([^"#][^"]*)"/g, 'href="/$1"').replace(/src="(?!https?:|\/)([^"]+)"/g, 'src="/$1"').replace(/href="#(?!conteudo")/g, 'href="/#');
   files.set('404.html', nf);
 
   files.set('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${out.map(u => `  <url><loc>${xml(u.loc)}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ''}<priority>${u.pri}</priority>${u.img ? `<image:image><image:loc>${xml(u.img)}</image:loc></image:image>` : ''}</url>`).join('\n')}\n</urlset>\n`);
